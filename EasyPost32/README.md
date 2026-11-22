@@ -5,7 +5,8 @@ Each collection has a separate `CCollectionDoc` and `CCollectionFrame`, with a
 native splitter between a request tree (`CCollectionView`) and an editor
 (`CRequestEditor`), plus a second splitter above the response (`CResponseView`).
 The main frame has native menus, an icon toolbar and a status bar. Toolbar
-tooltips identify New Collection, Open Collection, Save Collection and Cascade.
+buttons are ordered Save Collection, Open Collection, New Collection, then a
+separator and Cascade. Hover over a button to see its tooltip.
 Save applies to the active collection, prompting for a path when it is new.
 One collection opens at startup; Ctrl+N creates another.
 

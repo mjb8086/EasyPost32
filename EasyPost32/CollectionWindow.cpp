@@ -585,7 +585,7 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
     if (CMDIFrameWnd::OnCreate(create) == -1)
         return -1;
 
-    const UINT buttons[] = { ID_FILE_NEW, ID_FILE_OPEN, ID_FILE_SAVE, ID_WINDOW_CASCADE };
+    const UINT buttons[] = { ID_FILE_SAVE, ID_FILE_OPEN, ID_FILE_NEW, ID_SEPARATOR, ID_WINDOW_CASCADE };
     if (!m_toolbar.CreateEx(this, TBSTYLE_FLAT,
             WS_CHILD | WS_VISIBLE | CBRS_TOP | CBRS_TOOLTIPS | CBRS_FLYBY) ||
         !m_toolbar.SetButtons(buttons, _countof(buttons)))
@@ -593,7 +593,7 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
 
     const UINT dpi = ::GetDpiForWindow(m_hWnd);
     const int imageSize = MulDiv(16, dpi, 96);
-    if (!m_toolbarImages.Create(imageSize, imageSize, ILC_COLOR32 | ILC_MASK, _countof(buttons), 0))
+    if (!m_toolbarImages.Create(imageSize, imageSize, ILC_COLOR32 | ILC_MASK, 4, 0))
         return -1;
 
     HICON newCollection = static_cast<HICON>(::LoadImage(AfxGetResourceHandle(),
@@ -604,6 +604,7 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
     if (newImage < 0) return -1;
 
     const UINT bitmaps[] = { IDB_OPEN_COLLECTION, IDB_SAVE_COLLECTION, IDB_CASCADE };
+    const UINT bitmapCommands[] = { ID_FILE_OPEN, ID_FILE_SAVE, ID_WINDOW_CASCADE };
     for (int i = 0; i < _countof(bitmaps); ++i)
     {
         CBitmap bitmap;
@@ -612,11 +613,12 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
             return -1;
         const int image = m_toolbarImages.Add(&bitmap, RGB(255, 0, 255));
         if (image < 0) return -1;
-        m_toolbar.SetButtonInfo(i + 1, buttons[i + 1], TBBS_BUTTON, image);
+        m_toolbar.SetButtonInfo(m_toolbar.CommandToIndex(bitmapCommands[i]), bitmapCommands[i], TBBS_BUTTON, image);
     }
 
     m_toolbar.GetToolBarCtrl().SetImageList(&m_toolbarImages);
-    m_toolbar.SetButtonInfo(0, ID_FILE_NEW, TBBS_BUTTON, newImage);
+    m_toolbar.SetButtonInfo(m_toolbar.CommandToIndex(ID_FILE_NEW), ID_FILE_NEW, TBBS_BUTTON, newImage);
+    m_toolbar.SetButtonInfo(3, ID_SEPARATOR, TBBS_SEPARATOR, MulDiv(8, dpi, 96));
     m_toolbar.SetSizes(CSize(imageSize + MulDiv(8, dpi, 96), imageSize + MulDiv(8, dpi, 96)),
         CSize(imageSize, imageSize));
 
