@@ -59,6 +59,15 @@
     </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
+    <Image Include="collection_1.ico">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="collection_1_new.ico">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="CascadeWindows.bmp">
+      <Filter>Resource Files</Filter>
+    </Image>
     <Image Include="small.ico">
       <Filter>Resource Files</Filter>
     </Image>

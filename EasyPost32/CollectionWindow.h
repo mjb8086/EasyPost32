@@ -107,6 +107,7 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    CImageList m_toolbarImages;
     CToolBar m_toolbar;
     CStatusBar m_statusBar;
 };

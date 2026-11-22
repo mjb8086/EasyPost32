@@ -424,18 +424,36 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
     if (CMDIFrameWnd::OnCreate(create) == -1)
         return -1;
 
-    // Native text buttons avoid introducing a bitmap/icon system for two commands.
     const UINT buttons[] = { ID_FILE_NEW, ID_WINDOW_CASCADE };
-    if (!m_toolbar.CreateEx(this, TBSTYLE_FLAT | TBSTYLE_LIST,
+    if (!m_toolbar.CreateEx(this, TBSTYLE_FLAT,
             WS_CHILD | WS_VISIBLE | CBRS_TOP | CBRS_TOOLTIPS | CBRS_FLYBY) ||
         !m_toolbar.SetButtons(buttons, _countof(buttons)))
         return -1;
 
-    m_toolbar.SetButtonInfo(0, ID_FILE_NEW, TBBS_BUTTON, I_IMAGENONE);
-    m_toolbar.SetButtonInfo(1, ID_WINDOW_CASCADE, TBBS_BUTTON, I_IMAGENONE);
-    m_toolbar.SetButtonText(0, L"New Collection");
-    m_toolbar.SetButtonText(1, L"Cascade");
-    m_toolbar.SetSizes(CSize(120, 28), CSize(16, 15));
+    const UINT dpi = ::GetDpiForWindow(m_hWnd);
+    const int imageSize = MulDiv(16, dpi, 96);
+    if (!m_toolbarImages.Create(imageSize, imageSize, ILC_COLOR32 | ILC_MASK, 2, 0))
+        return -1;
+
+    HICON newCollection = static_cast<HICON>(::LoadImage(AfxGetResourceHandle(),
+        MAKEINTRESOURCE(IDI_NEW_COLLECTION), IMAGE_ICON, imageSize, imageSize, 0));
+    if (!newCollection) return -1;
+    const int newImage = m_toolbarImages.Add(newCollection);
+    ::DestroyIcon(newCollection);
+    if (newImage < 0) return -1;
+
+    CBitmap cascade;
+    if (!cascade.Attach(static_cast<HBITMAP>(::LoadImage(AfxGetResourceHandle(),
+        MAKEINTRESOURCE(IDB_CASCADE), IMAGE_BITMAP, imageSize, imageSize, LR_CREATEDIBSECTION))))
+        return -1;
+    const int cascadeImage = m_toolbarImages.Add(&cascade, RGB(255, 0, 255));
+    if (cascadeImage < 0) return -1;
+
+    m_toolbar.GetToolBarCtrl().SetImageList(&m_toolbarImages);
+    m_toolbar.SetButtonInfo(0, ID_FILE_NEW, TBBS_BUTTON, newImage);
+    m_toolbar.SetButtonInfo(1, ID_WINDOW_CASCADE, TBBS_BUTTON, cascadeImage);
+    m_toolbar.SetSizes(CSize(imageSize + MulDiv(8, dpi, 96), imageSize + MulDiv(8, dpi, 96)),
+        CSize(imageSize, imageSize));
 
     const UINT indicators[] = { ID_SEPARATOR };
     if (!m_statusBar.Create(this) ||

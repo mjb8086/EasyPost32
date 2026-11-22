@@ -30,7 +30,15 @@ LANGUAGE 9, 1
 IDI_EASYPOST32       ICON         "EasyPost32.ico"
 IDI_SMALL               ICON         "small.ico"
 IDR_MAINFRAME           ICON         "EasyPost32.ico"
-IDR_COLLECTION          ICON         "EasyPost32.ico"
+IDR_COLLECTION          ICON         "collection_1.ico"
+IDI_NEW_COLLECTION      ICON         "collection_1_new.ico"
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Bitmap
+//
+
+IDB_CASCADE             BITMAP       "CascadeWindows.bmp"
 
 /////////////////////////////////////////////////////////////////////////////
 //
