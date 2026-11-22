@@ -7,6 +7,7 @@
 #include "EasyPost32.h"
 #include "CollectionDialogs.h"
 #include <algorithm>
+#include <set>
 #include <afxdlgs.h>
 
 IMPLEMENT_DYNCREATE(CCollectionDoc, CDocument)
@@ -247,8 +248,28 @@ void CCollectionDoc::EditItem(UINT command)
     Changed(nullptr, 2);
 }
 
+void CCollectionDoc::MoveRequest(const std::string& requestId, const std::string& targetId, easypost::RequestDrop position)
+{
+    try
+    {
+        if (!easypost::MoveRequest(m_collection, requestId, targetId, position)) return;
+        m_selectedId = requestId;
+        Changed(nullptr, 2);
+    }
+    catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); }
+}
+
 BEGIN_MESSAGE_MAP(CCollectionView, CTreeView)
     ON_NOTIFY_REFLECT(TVN_SELCHANGED, &CCollectionView::OnSelectionChanged)
+    ON_NOTIFY_REFLECT(TVN_BEGINDRAG, &CCollectionView::OnBeginDrag)
+    ON_WM_MOUSEMOVE()
+    ON_WM_LBUTTONUP()
+    ON_WM_RBUTTONDOWN()
+    ON_WM_CAPTURECHANGED()
+    ON_WM_CANCELMODE()
+    ON_WM_DESTROY()
+    ON_WM_TIMER()
+    ON_WM_SETCURSOR()
 END_MESSAGE_MAP()
 
 void CCollectionView::OnInitialUpdate()
@@ -278,6 +299,11 @@ void CCollectionView::OnUpdate(CView*, LPARAM hint, CObject*)
     auto& tree = GetTreeCtrl();
     if (!m_root || hint == 2)
     {
+        CancelDrag();
+        std::set<std::string> collapsed;
+        for (const auto& [handle, id] : m_ids)
+            if (tree.ItemHasChildren(handle) && !(tree.GetItemState(handle, TVIS_EXPANDED) & TVIS_EXPANDED))
+                collapsed.insert(id);
         m_rebuilding = true;
         tree.DeleteAllItems();
         m_ids.clear();
@@ -286,7 +312,9 @@ void CCollectionView::OnUpdate(CView*, LPARAM hint, CObject*)
         InsertItems(document->Collection().items, m_root);
         tree.Expand(m_root, TVE_EXPAND);
         for (const auto& [handle, id] : m_ids)
-            if (id == document->SelectedId()) { tree.SelectItem(handle); break; }
+            if (collapsed.contains(id)) tree.Expand(handle, TVE_COLLAPSE);
+        for (const auto& [handle, id] : m_ids)
+            if (id == document->SelectedId()) { tree.SelectItem(handle); tree.EnsureVisible(handle); break; }
         m_rebuilding = false;
     }
     else if (hint != 1)
@@ -314,6 +342,11 @@ void CCollectionView::OnSelectionChanged(NMHDR* header, LRESULT* result)
 
 BOOL CCollectionView::PreTranslateMessage(MSG* message)
 {
+    if (!m_dragId.empty() && message->message == WM_KEYDOWN && message->wParam == VK_ESCAPE)
+    {
+        CancelDrag();
+        return TRUE;
+    }
     if (message->message == WM_KEYDOWN && message->wParam == VK_TAB &&
         GetKeyState(VK_CONTROL) >= 0)
     {
@@ -325,6 +358,134 @@ BOOL CCollectionView::PreTranslateMessage(MSG* message)
         return TRUE;
     }
     return CTreeView::PreTranslateMessage(message);
+}
+
+void CCollectionView::OnBeginDrag(NMHDR* header, LRESULT* result)
+{
+    *result = 0;
+    const auto* drag = reinterpret_cast<NMTREEVIEW*>(header);
+    const auto found = m_ids.find(drag->itemNew.hItem);
+    if (found == m_ids.end()) return;
+    auto* document = static_cast<CCollectionDoc*>(GetDocument());
+    const auto* item = easypost::FindItem(document->Collection().items, found->second);
+    if (!item || !item->request) return;
+
+    CancelDrag();
+    GetTreeCtrl().SelectItem(drag->itemNew.hItem);
+    GetParentFrame()->SetActiveView(this);
+    SetFocus();
+    m_dragId = found->second;
+    SetCapture();
+    if (GetCapture() != this || !SetTimer(DragTimer, 100, nullptr)) { CancelDrag(); return; }
+    UpdateDrag(drag->ptDrag);
+}
+
+void CCollectionView::UpdateDrag(CPoint point)
+{
+    auto& tree = GetTreeCtrl();
+    const auto previous = m_dropItem;
+    const auto previousPosition = m_dropPosition;
+    m_dropItem = nullptr;
+    m_dropPosition = easypost::RequestDrop::Into;
+    tree.SelectDropTarget(nullptr);
+    tree.SetInsertMark(nullptr);
+    CRect client;
+    tree.GetClientRect(client);
+    auto screen = point;
+    tree.ClientToScreen(&screen);
+    if (client.PtInRect(point) && ::WindowFromPoint(screen) == m_hWnd)
+    {
+        UINT flags = 0;
+        auto target = tree.HitTest(point, &flags);
+        if (!target && (flags & TVHT_NOWHERE)) target = m_root;
+        const auto found = m_ids.find(target);
+        if (found != m_ids.end() && found->second != m_dragId)
+        {
+            auto* document = static_cast<CCollectionDoc*>(GetDocument());
+            const auto* item = easypost::FindItem(document->Collection().items, found->second);
+            CRect row;
+            if (target != m_root && tree.GetItemRect(target, row, TRUE))
+            {
+                const int offset = point.y - row.top;
+                const int margin = (std::max)(1, row.Height() / 4);
+                if (item && item->request)
+                    m_dropPosition = offset < row.Height() / 2 ? easypost::RequestDrop::Before : easypost::RequestDrop::After;
+                else if (offset < margin) m_dropPosition = easypost::RequestDrop::Before;
+                else if (offset >= row.Height() - margin) m_dropPosition = easypost::RequestDrop::After;
+            }
+            int depth = 0;
+            for (auto parent = target; parent && parent != m_root; parent = tree.GetParentItem(parent)) ++depth;
+            if (m_dropPosition != easypost::RequestDrop::Into || depth < 32) m_dropItem = target;
+        }
+    }
+    if (m_dropItem)
+    {
+        if (m_dropPosition == easypost::RequestDrop::Into) tree.SelectDropTarget(m_dropItem);
+        else tree.SetInsertMark(m_dropItem, m_dropPosition == easypost::RequestDrop::After);
+    }
+    if (m_dropItem != previous || m_dropPosition != previousPosition) m_hoverSince = GetTickCount64();
+    ::SetCursor(::LoadCursor(nullptr, m_dropItem ? IDC_ARROW : IDC_NO));
+}
+
+void CCollectionView::CancelDrag()
+{
+    if (m_dragId.empty()) return;
+    m_dragId.clear();
+    m_dropItem = nullptr;
+    KillTimer(DragTimer);
+    GetTreeCtrl().SelectDropTarget(nullptr);
+    GetTreeCtrl().SetInsertMark(nullptr);
+    if (GetCapture() == this) ReleaseCapture();
+    ::SetCursor(::LoadCursor(nullptr, IDC_ARROW));
+}
+
+void CCollectionView::OnMouseMove(UINT flags, CPoint point)
+{
+    if (!m_dragId.empty()) UpdateDrag(point);
+    else CTreeView::OnMouseMove(flags, point);
+}
+void CCollectionView::OnLButtonUp(UINT flags, CPoint point)
+{
+    if (m_dragId.empty()) { CTreeView::OnLButtonUp(flags, point); return; }
+    UpdateDrag(point);
+    const auto requestId = m_dragId;
+    const auto targetId = m_dropItem ? m_ids.at(m_dropItem) : std::string{};
+    const auto position = m_dropPosition;
+    const bool valid = m_dropItem != nullptr;
+    CancelDrag();
+    if (valid) static_cast<CCollectionDoc*>(GetDocument())->MoveRequest(requestId, targetId, position);
+}
+void CCollectionView::OnRButtonDown(UINT flags, CPoint point)
+{
+    if (!m_dragId.empty()) CancelDrag();
+    else CTreeView::OnRButtonDown(flags, point);
+}
+void CCollectionView::OnCaptureChanged(CWnd* window) { CancelDrag(); CTreeView::OnCaptureChanged(window); }
+void CCollectionView::OnCancelMode() { CancelDrag(); CTreeView::OnCancelMode(); }
+void CCollectionView::OnDestroy() { CancelDrag(); CTreeView::OnDestroy(); }
+BOOL CCollectionView::OnSetCursor(CWnd* window, UINT hitTest, UINT message)
+{
+    if (m_dragId.empty()) return CTreeView::OnSetCursor(window, hitTest, message);
+    ::SetCursor(::LoadCursor(nullptr, m_dropItem ? IDC_ARROW : IDC_NO));
+    return TRUE;
+}
+void CCollectionView::OnTimer(UINT_PTR timer)
+{
+    if (timer != DragTimer || m_dragId.empty()) { CTreeView::OnTimer(timer); return; }
+    CPoint point;
+    ::GetCursorPos(&point);
+    ScreenToClient(&point);
+    CRect client;
+    GetClientRect(client);
+    if (client.PtInRect(point))
+    {
+        const int edge = MulDiv(16, static_cast<int>(GetDpiForWindow(m_hWnd)), 96);
+        if (point.y < client.top + edge) GetTreeCtrl().SendMessage(WM_VSCROLL, SB_LINEUP);
+        else if (point.y >= client.bottom - edge) GetTreeCtrl().SendMessage(WM_VSCROLL, SB_LINEDOWN);
+    }
+    UpdateDrag(point);
+    if (m_dropItem && m_dropPosition == easypost::RequestDrop::Into && GetTickCount64() - m_hoverSince >= 600)
+        GetTreeCtrl().Expand(m_dropItem, TVE_EXPAND);
 }
 
 BOOL CCollectionFrame::OnCreateClient(LPCREATESTRUCT, CCreateContext* context)

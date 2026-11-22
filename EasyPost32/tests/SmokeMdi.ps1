@@ -2,6 +2,7 @@ param(
     [string]$Executable = (Join-Path $PSScriptRoot '..\x64\Debug\EasyPost32.exe'),
     [switch]$Editor,
     [switch]$InteropOnly,
+    [switch]$TreeDragOnly,
     [string]$Screenshot,
     [string]$HttpBase,
     [string]$TlsBase,
@@ -67,6 +68,11 @@ public static class MdiSmokeNative
         StringBuilder text, uint flags, uint timeout, out IntPtr result);
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct TreeItem {
+        public uint Mask; public IntPtr Item; public uint State, StateMask;
+        public IntPtr Text; public int TextLength, Image, SelectedImage, Children; public IntPtr Data;
+    }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
@@ -112,6 +118,30 @@ public static class MdiSmokeNative
                 text = Encoding.Unicode.GetString(bytes);
             });
         return text;
+    }
+    public static string TreeText(IntPtr tree, IntPtr item) {
+        string result = null;
+        RemoteMessage(tree, remote => StructureBytes(new TreeItem { Mask = 1, Item = item, Text = IntPtr.Add(remote, 256), TextLength = 1024 }),
+            (process, remote) => {
+                if (Send(tree, 0x113E, 0, remote.ToInt64()) == IntPtr.Zero) throw new Exception("Cannot read tree item");
+                var bytes = new byte[2048]; UIntPtr read;
+                if (!ReadProcessMemory(process, IntPtr.Add(remote, 256), bytes, new UIntPtr((uint)bytes.Length), out read))
+                    throw new Exception("Cannot read tree text");
+                result = Encoding.Unicode.GetString(bytes).Split('\0')[0];
+            });
+        return result;
+    }
+    public static Rect TreeBounds(IntPtr tree, IntPtr item) {
+        Rect result = new Rect();
+        RemoteMessage(tree, remote => { var bytes = new byte[16]; BitConverter.GetBytes(item.ToInt64()).CopyTo(bytes, 0); return bytes; },
+            (process, remote) => {
+                if (Send(tree, 0x1104, 1, remote.ToInt64()) == IntPtr.Zero) throw new Exception("Cannot get tree row bounds");
+                var bytes = new byte[16]; UIntPtr read;
+                if (!ReadProcessMemory(process, remote, bytes, new UIntPtr(16), out read)) throw new Exception("Cannot read tree bounds");
+                result = new Rect { Left = BitConverter.ToInt32(bytes, 0), Top = BitConverter.ToInt32(bytes, 4),
+                    Right = BitConverter.ToInt32(bytes, 8), Bottom = BitConverter.ToInt32(bytes, 12) };
+            });
+        return result;
     }
     public static void SelectListRow(IntPtr list, int row) {
         RemoteMessage(list, remote => StructureBytes(new ListItem { State = 3, StateMask = 3 }),
@@ -232,6 +262,12 @@ public static class MdiSmokeNative
         if (!GetGUIThreadInfo(thread, ref info)) throw new Exception("Cannot query application keyboard focus");
         return info.Focus;
     }
+    public static IntPtr Capture(IntPtr window) {
+        uint process; uint thread = GetWindowThreadProcessId(window, out process);
+        var info = new GuiThreadInfo(); info.Size = (uint)Marshal.SizeOf(info);
+        if (!GetGUIThreadInfo(thread, ref info)) throw new Exception("Cannot query mouse capture");
+        return info.Capture;
+    }
 }
 '@
 
@@ -275,6 +311,14 @@ try {
     Assert-Check ($main -ne [IntPtr]::Zero -and $client -ne [IntPtr]::Zero) 'Native MDI frame launches'
     Assert-Check ([MdiSmokeNative]::Text($main).Contains('EasyPost32')) 'Application title is EasyPost32'
     Assert-Check (@([MdiSmokeNative]::Children($client)).Count -eq 1) 'One collection opens at startup'
+    if ($TreeDragOnly) {
+        . (Join-Path $PSScriptRoot 'TreeDragChecks.ps1')
+        Test-TreeDrag -Main $main -HttpBase $HttpBase -Screenshot $Screenshot
+        Invoke-CommandId 0xE141
+        Assert-Check ($app.WaitForExit(5000) -and $app.ExitCode -eq 0) 'Application exits normally after tree drag checks'
+        Write-Output "$script:checkCount GUI checks passed"
+        return
+    }
     if ($InteropOnly) {
         . (Join-Path $PSScriptRoot 'InteropChecks.ps1')
         Test-Interop -Main $main -HttpBase $HttpBase -WorkDirectory $env:EASYPOST_TEST_DIRECTORY -Screenshot $Screenshot

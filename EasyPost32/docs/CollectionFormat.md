@@ -55,7 +55,9 @@ the additions are optional and preserve all existing field semantics.
 Every identifier is a nonempty string of at most 128 bytes and is unique across
 the collection and all descendants. Names are nonempty strings. New and
 duplicated items receive fresh identifiers, including all duplicated children.
-The UI reorders siblings; moving an existing item between folders is deferred.
+The UI can reorder requests and move them between folders by dragging within a
+collection. Moves retain the request's identifier and exact content; the new
+parent and sibling order are saved in the existing `items` arrays.
 
 The request object contains exactly `method`, `url`, `headersText`, `body` and
 `verifyTls`. Supported methods are GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS.

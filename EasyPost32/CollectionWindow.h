@@ -25,6 +25,7 @@ public:
     void SelectItem(const std::string& id);
     void Changed(CView* sender = nullptr, LPARAM hint = 0);
     void EditItem(UINT command);
+    void MoveRequest(const std::string& requestId, const std::string& targetId, easypost::RequestDrop position);
     struct RequestRun
     {
         std::shared_ptr<easypost::HttpJob> job;
@@ -56,12 +57,28 @@ protected:
     void OnUpdate(CView* sender, LPARAM hint, CObject* object) override;
     BOOL PreTranslateMessage(MSG* message) override;
     afx_msg void OnSelectionChanged(NMHDR* header, LRESULT* result);
+    afx_msg void OnBeginDrag(NMHDR* header, LRESULT* result);
+    afx_msg void OnMouseMove(UINT flags, CPoint point);
+    afx_msg void OnLButtonUp(UINT flags, CPoint point);
+    afx_msg void OnRButtonDown(UINT flags, CPoint point);
+    afx_msg void OnCaptureChanged(CWnd* window);
+    afx_msg void OnCancelMode();
+    afx_msg void OnDestroy();
+    afx_msg void OnTimer(UINT_PTR timer);
+    afx_msg BOOL OnSetCursor(CWnd* window, UINT hitTest, UINT message);
     DECLARE_MESSAGE_MAP()
 
 private:
     HTREEITEM m_root = nullptr;
     std::map<HTREEITEM, std::string> m_ids;
     bool m_rebuilding = false;
+    static constexpr UINT_PTR DragTimer = 0x44524147;
+    std::string m_dragId;
+    HTREEITEM m_dropItem = nullptr;
+    easypost::RequestDrop m_dropPosition = easypost::RequestDrop::Into;
+    ULONGLONG m_hoverSince = 0;
+    void UpdateDrag(CPoint point);
+    void CancelDrag();
     void InsertItems(const std::vector<easypost::CollectionItem>& items, HTREEITEM parent);
 };
 

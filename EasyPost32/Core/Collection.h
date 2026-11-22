@@ -35,6 +35,10 @@ std::string NewId();
 Collection NewCollection(const std::string& name);
 CollectionItem* FindItem(std::vector<CollectionItem>& items, const std::string& id);
 std::vector<CollectionItem>* ItemSiblings(std::vector<CollectionItem>& items, const std::string& id);
+enum class RequestDrop { Before, After, Into };
+// An empty target means the collection root and only accepts Into. Invalid
+// targets and unchanged positions return false without changing the collection.
+bool MoveRequest(Collection& collection, std::string requestId, std::string targetId, RequestDrop position);
 std::string FirstRequestId(const std::vector<CollectionItem>& items);
 void RenewIds(CollectionItem& item);
 void ValidateVariables(const std::vector<Variable>& variables);

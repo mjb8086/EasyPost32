@@ -48,7 +48,15 @@ process exit before observing cancellation.
 The Request menu can create folders/requests, rename the selected item (F2),
 duplicate subtrees, delete items, and move siblings up/down. Select a folder to
 create children inside it, or select the root to create top-level items. Rename
-the root to change the collection's stored name. Cross-folder moves are deferred.
+the root to change the collection's stored name. Drag a request above or below
+another row to reorder it; drop on the middle of a folder to move it inside.
+Dropping on the collection root or the empty space below the tree appends at the
+top level. An insertion line or folder highlight shows the destination. Hover
+over a collapsed folder to expand it, or near the tree's top/bottom edge to scroll.
+Escape, right-click, or dropping outside the tree cancels. Moves preserve request
+IDs, edits and response/pending-send state, and are saved with the collection.
+Dragging currently moves requests within one collection. Dragging folders or
+moving requests between separate collection windows is not supported.
 
 Request > Collection Variables edits case-sensitive `{{name}}` placeholders.
 They resolve only in a Send snapshot of the URL, headers and raw body. Missing
@@ -197,6 +205,18 @@ An optional `-Screenshot .\build\editor.png` captures only that application
 window with synthetic inputs. Create the output directory first if needed.
 These tests use Windows PowerShell's configured script policy. Codex can retain
 a scoped command approval for this script to avoid repeated desktop prompts.
+
+`-TreeDragOnly` runs focused tree drag checks using temporary synthetic
+collections and real mouse input. It verifies reordering, moves between empty
+and nested folders, exact draft preservation, save/reopen, cancellation,
+collapsed-folder expansion, edge scrolling and safe closure during a drag.
+The loopback variant also checks moving a pending request and retaining its
+completed response. Each run restores the pointer and removes its own fixtures.
+
+```powershell
+powershell.exe -NoProfile -File .\tests\SmokeMdi.ps1 -TreeDragOnly
+powershell.exe -NoProfile -File .\tests\TestGuiHttp.ps1 -TreeDragOnly -Configuration Debug
+```
 
 ## Manual Slice 2 checks
 

@@ -51,6 +51,106 @@ Collection Sample()
 }
 void RunCollectionTests(const std::string& base, const std::function<void(const char*, std::function<void()>)>& test)
 {
+    test("Request moves reorder siblings in both directions and leave no-ops unchanged", []
+    {
+        auto collection = NewCollection("Reorder");
+        const auto first = collection.items[0];
+        const auto second = collection.items[1];
+        Require(MoveRequest(collection, first.id, second.id, RequestDrop::After), "Cannot move request down");
+        Require(collection.items[0] == second && collection.items[1] == first, "Downward move lost order or content");
+        const auto unchanged = collection;
+        Require(!MoveRequest(collection, first.id, second.id, RequestDrop::After), "Unchanged position reported a move");
+        Require(!MoveRequest(collection, first.id, first.id, RequestDrop::Before), "Self drop reported a move");
+        Require(!MoveRequest(collection, first.id, "", RequestDrop::Into), "Appending last request reported a move");
+        Require(collection == unchanged, "No-op move changed collection data");
+        Require(MoveRequest(collection, first.id, second.id, RequestDrop::Before), "Cannot move request up");
+        Require(collection.items[0] == first && collection.items[1] == second, "Upward move lost order or content");
+    });
+    test("Cross-folder request moves preserve identifiers, raw source, TLS and collection metadata", []
+    {
+        auto collection = Sample();
+        collection.description = "Keep collection metadata";
+        collection.compatibilityNotes = { "Keep compatibility notes" };
+        collection.items[0].description = "Keep request metadata";
+        const auto request = collection.items[0];
+        const auto outer = collection.items[1].id;
+        const auto inner = collection.items[1].items[0].id;
+        const auto nested = collection.items[1].items[0].items[0];
+        const auto variables = collection.variables;
+        Require(MoveRequest(collection, request.id, inner, RequestDrop::Into), "Cannot move into nested folder");
+        Require(collection.items.size() == 1 && FindItem(collection.items, inner)->items.back() == request,
+            "Moving root sibling invalidated the destination or request");
+        Require(MoveRequest(collection, request.id, nested.id, RequestDrop::Before), "Cannot insert in destination order");
+        Require(FindItem(collection.items, inner)->items[0] == request, "Destination order is wrong");
+        Require(MoveRequest(collection, request.id, outer, RequestDrop::Into), "Cannot move to ancestor folder");
+        Require(FindItem(collection.items, outer)->items.back() == request, "Ancestor move lost request data");
+        Require(collection.variables == variables && collection.description == "Keep collection metadata" &&
+            collection.compatibilityNotes == std::vector<std::string>{ "Keep compatibility notes" }, "Move changed collection metadata");
+        Require(DecodeCollection(EncodeCollection(collection)) == collection, "Moved hierarchy is not persistable");
+    });
+    test("Moving requests out to the root remains safe when ancestor vectors relocate", []
+    {
+        auto collection = Sample();
+        const auto inner = collection.items[1].items[0].id;
+        const auto nested = collection.items[1].items[0].items[0];
+        collection.items.shrink_to_fit();
+        Require(MoveRequest(collection, nested.id, "", RequestDrop::Into), "Cannot move nested request to root");
+        Require(collection.items.back() == nested && FindItem(collection.items, inner)->items.empty(),
+            "Root vector relocation damaged the source subtree");
+        Require(MoveRequest(collection, nested.id, inner, RequestDrop::After), "Cannot insert beside nested folder");
+        Require(collection.items[1].items.back() == nested, "After-folder insertion chose wrong parent");
+        Require(MoveRequest(collection, nested.id, collection.items[0].id, RequestDrop::Before),
+            "Cannot move before root sibling using model-owned IDs");
+        Require(collection.items.front() == nested, "Move before ancestor sibling damaged the request");
+    });
+    test("Invalid request move targets cannot remove data or turn requests into folders", []
+    {
+        auto collection = Sample();
+        const auto original = collection;
+        const auto request = collection.items[0].id;
+        const auto folder = collection.items[1].id;
+        const auto other = collection.items[1].items[0].items[0].id;
+        Require(!MoveRequest(collection, "missing", folder, RequestDrop::Into), "Missing source accepted");
+        Require(!MoveRequest(collection, request, "missing", RequestDrop::After), "Missing target accepted");
+        Require(!MoveRequest(collection, request, other, RequestDrop::Into), "Request accepted child item");
+        Require(!MoveRequest(collection, folder, request, RequestDrop::Before), "Folder accepted as request source");
+        Require(!MoveRequest(collection, request, "", RequestDrop::Before), "Invalid root position accepted");
+        Require(collection == original, "Rejected move changed the collection");
+    });
+    test("Request moves enforce the native depth limit before changing the model", []
+    {
+        auto collection = NewCollection("Depth boundary");
+        const auto request = collection.items[0].id;
+        collection.items.push_back({ NewId(), "Level 1", {}, {} });
+        auto* folder = &collection.items.back();
+        std::string allowed;
+        for (int depth = 2; depth <= 32; ++depth)
+        {
+            if (depth == 32) allowed = folder->id;
+            folder->items.push_back({ NewId(), "Nested", {}, {} });
+            folder = &folder->items.back();
+        }
+        const auto deepest = folder->id;
+        const auto original = collection;
+        Require(!MoveRequest(collection, request, deepest, RequestDrop::Into), "Request exceeded depth limit");
+        Require(collection == original, "Rejected deep move changed the collection");
+        Require(MoveRequest(collection, request, allowed, RequestDrop::Into), "Valid boundary depth rejected");
+        Require(DecodeCollection(EncodeCollection(collection)) == collection, "Boundary move cannot be saved");
+    });
+    test("Saved collection retains cross-folder moves and exact new sibling order on reopen", []
+    {
+        Temporary temporary;
+        auto collection = Sample();
+        const auto first = collection.items[0];
+        const auto inner = collection.items[1].items[0].id;
+        const auto second = collection.items[1].items[0].items[0];
+        Require(MoveRequest(collection, first.id, second.id, RequestDrop::Before), "Cross-folder reorder failed");
+        const auto path = temporary.path / "moved.dp32.json";
+        SaveCollection(path, collection);
+        auto loaded = LoadCollection(path);
+        Require(loaded == collection, "Saved move did not survive reopen");
+        Require(FindItem(loaded.items, inner)->items == std::vector<CollectionItem>{ first, second }, "Reopened order differs");
+    });
     test("Native collection round trip preserves nested order, UTF-8, raw source and TLS", []
     {
         const auto source = Sample();

@@ -16,6 +16,20 @@ void Check(bool condition, const char* message)
 {
     if (!condition) throw std::runtime_error(message);
 }
+struct ItemLocation
+{
+    std::vector<CollectionItem>* siblings;
+    size_t index, depth;
+};
+std::optional<ItemLocation> LocateItem(std::vector<CollectionItem>& items, const std::string& id, size_t depth = 1)
+{
+    for (size_t i = 0; i < items.size(); ++i)
+    {
+        if (items[i].id == id) return ItemLocation{ &items, i, depth };
+        if (auto found = LocateItem(items[i].items, id, depth + 1)) return found;
+    }
+    return {};
+}
 bool VariableName(std::string_view name)
 {
     if (name.empty() || name.size() > 64) return false;
@@ -163,6 +177,44 @@ std::vector<CollectionItem>* ItemSiblings(std::vector<CollectionItem>& items, co
         if (auto* found = ItemSiblings(item.items, id)) return found;
     }
     return nullptr;
+}
+bool MoveRequest(Collection& collection, std::string requestId, std::string targetId, RequestDrop position)
+{
+    auto source = LocateItem(collection.items, requestId);
+    if (!source || !(*source->siblings)[source->index].request || requestId == targetId) return false;
+
+    const auto destination = [&]() -> std::optional<ItemLocation>
+    {
+        if (targetId.empty())
+        {
+            if (position != RequestDrop::Into) return {};
+            return ItemLocation{ &collection.items, collection.items.size(), 1 };
+        }
+        auto target = LocateItem(collection.items, targetId);
+        if (!target) return {};
+        if (position == RequestDrop::Into)
+        {
+            auto& item = (*target->siblings)[target->index];
+            if (item.request || target->depth >= 32) return {};
+            return ItemLocation{ &item.items, item.items.size(), target->depth + 1 };
+        }
+        if (position == RequestDrop::After) ++target->index;
+        return target;
+    };
+    auto target = destination();
+    if (!target) return false;
+    if (source->siblings == target->siblings &&
+        (target->index == source->index || target->index == source->index + 1)) return false;
+
+    // Allocate before removing anything. Reserving an ancestor's vector can
+    // relocate folders, so look up both ends again rather than retaining pointers.
+    if (source->siblings != target->siblings) target->siblings->reserve(target->siblings->size() + 1);
+    source = LocateItem(collection.items, requestId);
+    auto item = std::move((*source->siblings)[source->index]);
+    source->siblings->erase(source->siblings->begin() + source->index);
+    target = destination();
+    target->siblings->insert(target->siblings->begin() + target->index, std::move(item));
+    return true;
 }
 std::string FirstRequestId(const std::vector<CollectionItem>& items)
 {

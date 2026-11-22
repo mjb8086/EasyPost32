@@ -3,6 +3,7 @@ param(
     [switch]$SkipBuild,
     [switch]$Manual,
     [switch]$InteropOnly,
+    [switch]$TreeDragOnly,
     [string]$Screenshot
 )
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,10 @@ if ($Screenshot) { $arguments += @('--screenshot', $Screenshot) }
 if ($InteropOnly) {
     if ($Manual) { throw 'InteropOnly and Manual are mutually exclusive.' }
     $arguments += '--interop-only'
+}
+if ($TreeDragOnly) {
+    if ($Manual -or $InteropOnly) { throw 'TreeDragOnly cannot be combined with Manual or InteropOnly.' }
+    $arguments += '--tree-drag-only'
 }
 & $python @arguments
 exit $LASTEXITCODE
