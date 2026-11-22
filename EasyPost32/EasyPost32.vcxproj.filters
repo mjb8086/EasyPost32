@@ -68,6 +68,12 @@
     <Image Include="CascadeWindows.bmp">
       <Filter>Resource Files</Filter>
     </Image>
+    <Image Include="OpenFile.bmp">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="saveHS.bmp">
+      <Filter>Resource Files</Filter>
+    </Image>
     <Image Include="small.ico">
       <Filter>Resource Files</Filter>
     </Image>

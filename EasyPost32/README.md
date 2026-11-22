@@ -5,8 +5,9 @@ Each collection has a separate `CCollectionDoc` and `CCollectionFrame`, with a
 native splitter between a request tree (`CCollectionView`) and an editor
 (`CRequestEditor`), plus a second splitter above the response (`CResponseView`).
 The main frame has native menus, an icon toolbar and a status bar. Toolbar
-tooltips identify New Collection and Cascade. One collection opens at startup;
-Ctrl+N creates another.
+tooltips identify New Collection, Open Collection, Save Collection and Cascade.
+Save applies to the active collection, prompting for a path when it is new.
+One collection opens at startup; Ctrl+N creates another.
 
 Each collection starts with two blank requests. Edit GET, POST, PUT, PATCH,
 DELETE, HEAD or OPTIONS, a URL, ordered header lines, and a raw multiline body.

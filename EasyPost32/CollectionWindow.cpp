@@ -585,7 +585,7 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
     if (CMDIFrameWnd::OnCreate(create) == -1)
         return -1;
 
-    const UINT buttons[] = { ID_FILE_NEW, ID_WINDOW_CASCADE };
+    const UINT buttons[] = { ID_FILE_NEW, ID_FILE_OPEN, ID_FILE_SAVE, ID_WINDOW_CASCADE };
     if (!m_toolbar.CreateEx(this, TBSTYLE_FLAT,
             WS_CHILD | WS_VISIBLE | CBRS_TOP | CBRS_TOOLTIPS | CBRS_FLYBY) ||
         !m_toolbar.SetButtons(buttons, _countof(buttons)))
@@ -593,7 +593,7 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
 
     const UINT dpi = ::GetDpiForWindow(m_hWnd);
     const int imageSize = MulDiv(16, dpi, 96);
-    if (!m_toolbarImages.Create(imageSize, imageSize, ILC_COLOR32 | ILC_MASK, 2, 0))
+    if (!m_toolbarImages.Create(imageSize, imageSize, ILC_COLOR32 | ILC_MASK, _countof(buttons), 0))
         return -1;
 
     HICON newCollection = static_cast<HICON>(::LoadImage(AfxGetResourceHandle(),
@@ -603,16 +603,20 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
     ::DestroyIcon(newCollection);
     if (newImage < 0) return -1;
 
-    CBitmap cascade;
-    if (!cascade.Attach(static_cast<HBITMAP>(::LoadImage(AfxGetResourceHandle(),
-        MAKEINTRESOURCE(IDB_CASCADE), IMAGE_BITMAP, imageSize, imageSize, LR_CREATEDIBSECTION))))
-        return -1;
-    const int cascadeImage = m_toolbarImages.Add(&cascade, RGB(255, 0, 255));
-    if (cascadeImage < 0) return -1;
+    const UINT bitmaps[] = { IDB_OPEN_COLLECTION, IDB_SAVE_COLLECTION, IDB_CASCADE };
+    for (int i = 0; i < _countof(bitmaps); ++i)
+    {
+        CBitmap bitmap;
+        if (!bitmap.Attach(static_cast<HBITMAP>(::LoadImage(AfxGetResourceHandle(),
+            MAKEINTRESOURCE(bitmaps[i]), IMAGE_BITMAP, imageSize, imageSize, LR_CREATEDIBSECTION))))
+            return -1;
+        const int image = m_toolbarImages.Add(&bitmap, RGB(255, 0, 255));
+        if (image < 0) return -1;
+        m_toolbar.SetButtonInfo(i + 1, buttons[i + 1], TBBS_BUTTON, image);
+    }
 
     m_toolbar.GetToolBarCtrl().SetImageList(&m_toolbarImages);
     m_toolbar.SetButtonInfo(0, ID_FILE_NEW, TBBS_BUTTON, newImage);
-    m_toolbar.SetButtonInfo(1, ID_WINDOW_CASCADE, TBBS_BUTTON, cascadeImage);
     m_toolbar.SetSizes(CSize(imageSize + MulDiv(8, dpi, 96), imageSize + MulDiv(8, dpi, 96)),
         CSize(imageSize, imageSize));
 

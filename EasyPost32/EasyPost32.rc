@@ -39,6 +39,8 @@ IDI_NEW_COLLECTION      ICON         "collection_1_new.ico"
 //
 
 IDB_CASCADE             BITMAP       "CascadeWindows.bmp"
+IDB_OPEN_COLLECTION     BITMAP       "OpenFile.bmp"
+IDB_SAVE_COLLECTION     BITMAP       "saveHS.bmp"
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -308,8 +310,8 @@ BEGIN
    IDR_MAINFRAME       "EasyPost32"
    IDR_COLLECTION      "EasyPost32\nCollection\nCollection\nEasyPost32 collections (*.dp32.json)\n.dp32.json\nEasyPost32.Collection\nEasyPost32 Collection"
    ID_FILE_NEW         "Create an empty collection\nNew Collection"
-   ID_FILE_OPEN        "Open a local collection\nOpen"
-   ID_FILE_SAVE        "Save this collection locally\nSave"
+   ID_FILE_OPEN        "Open a local collection\nOpen Collection"
+   ID_FILE_SAVE        "Save this collection locally\nSave Collection"
    ID_FILE_SAVE_AS     "Save this collection to another local file\nSave As"
    ID_FILE_CLOSE       "Close the active collection\nClose Collection"
    ID_REQUEST_SEND     "Send the current request\nSend"

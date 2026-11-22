@@ -177,6 +177,8 @@
     <Image Include="collection_1.ico" />
     <Image Include="collection_1_new.ico" />
     <Image Include="CascadeWindows.bmp" />
+    <Image Include="OpenFile.bmp" />
+    <Image Include="saveHS.bmp" />
     <Image Include="EasyPost32.ico" />
     <Image Include="small.ico" />
   </ItemGroup>
