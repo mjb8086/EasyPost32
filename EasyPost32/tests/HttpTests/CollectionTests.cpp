@@ -9,6 +9,7 @@
 #include "../../RequestComposer.h"
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <set>
 
 using namespace easypost;
 using nlohmann::json;
@@ -532,5 +533,36 @@ void RunCollectionTests(const std::string& base, const std::function<void(const 
         Require(sample.items.size() == 2 && sample.items[0].items.size() == 2 && sample.variables[0].name == "baseUrl",
             "Sample collection has unexpected structure");
         Require(DecodeCollection(EncodeCollection(sample)) == sample, "Sample did not round trip");
+    });
+    test("Comprehensive sample collection loads, resolves and round trips with all methods and five XML examples", [&]
+    {
+        auto sample = LoadCollection(std::filesystem::path("tests") / "Fixtures" / "sample-api.dp32.json");
+        Require(DecodeCollection(EncodeCollection(sample)) == sample, "Comprehensive sample did not round trip");
+        Require(sample.items.size() == 2 && sample.items[1].items.size() == 5,
+            "Sample must keep XML to five examples");
+        sample.variables[0].value = base;
+        std::set<std::string> methods;
+        size_t count = 0;
+        auto inspect = [&](auto&& self, const std::vector<CollectionItem>& items) -> void
+        {
+            for (const auto& item : items)
+                if (item.request)
+                {
+                    const auto resolved = ResolveDraft(*item.request, sample.variables);
+                    Require(resolved.url.starts_with(base + "/") && resolved.verifyTls,
+                        "Sample must target the chosen loopback address with TLS verification enabled");
+                    Require(resolved.url.find("{{") == std::string::npos && resolved.body.find("{{") == std::string::npos,
+                        "Sample left unresolved variables");
+                    HttpRequest request;
+                    std::string error;
+                    Require(ComposeRequest(resolved, request, error), "Sample request headers cannot be sent");
+                    methods.insert(resolved.method);
+                    ++count;
+                }
+                else self(self, item.items);
+        };
+        inspect(inspect, sample.items);
+        Require(count == 39 && methods == std::set<std::string>{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"},
+            "Sample must cover 39 requests and all seven supported methods");
     });
 }
