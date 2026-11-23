@@ -83,6 +83,23 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
         [MdiSmokeNative]::Send($responseMode, 0x14E, $Index, 0) | Out-Null
         [MdiSmokeNative]::Send($responseForm, 0x111, (0x10000 -bor 1012), $responseMode.ToInt64()) | Out-Null
     }
+    function Save-BodyScreenshot([string]$Suffix) {
+        if (-not $Screenshot) { return }
+        [MdiSmokeNative]::MoveWindow($Main, 20, 20, 1200, 900, $true) | Out-Null
+        [MdiSmokeNative]::ShowWindow($Main, 4) | Out-Null
+        [MdiSmokeNative]::Send($client, 0x225, $child.ToInt64(), 0) | Out-Null
+        Add-Type -AssemblyName System.Drawing
+        [MdiSmokeNative]::UpdateWindow($Main) | Out-Null
+        $rect = [MdiSmokeNative]::Bounds($Main)
+        $bitmap = New-Object System.Drawing.Bitmap ($rect.Right - $rect.Left), ($rect.Bottom - $rect.Top)
+        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        $dc = $graphics.GetHdc()
+        try { if (-not [MdiSmokeNative]::PrintWindow($Main, $dc, 2)) { throw 'Body editor capture failed' } }
+        finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
+        $bodyScreenshot = Join-Path ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Screenshot))) ([IO.Path]::GetFileNameWithoutExtension($Screenshot) + $Suffix + '.png')
+        try { $bitmap.Save($bodyScreenshot, [Drawing.Imaging.ImageFormat]::Png) }
+        finally { $bitmap.Dispose() }
+    }
     Assert-Check ([MdiSmokeNative]::IsScintilla($body) -and [MdiSmokeNative]::IsScintilla($responseBody)) 'Both body panes use native Scintilla controls'
     Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($responseMode)) 'Response mode follows response headers even when the outgoing request is JSON'
     $compact = '{"z":1e+9,"a":-0.00,"a":2,"message":"' + $unicode + '","v":[true,null]}'
@@ -113,20 +130,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Assert-Check ([MdiSmokeNative]::ControlText($summary) -ceq $rawSummary -and [MdiSmokeNative]::ControlText($responseHeaders) -ceq $rawHeaders -and [MdiSmokeNative]::ControlText($body) -ceq $compact) 'Pretty view retains response metadata, headers and request source'
     if ($Screenshot) {
         [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
-        [MdiSmokeNative]::MoveWindow($Main, 20, 20, 1200, 900, $true) | Out-Null
-        [MdiSmokeNative]::ShowWindow($Main, 4) | Out-Null
-        [MdiSmokeNative]::Send($client, 0x225, $child.ToInt64(), 0) | Out-Null
-        Add-Type -AssemblyName System.Drawing
-        [MdiSmokeNative]::UpdateWindow($Main) | Out-Null
-        $rect = [MdiSmokeNative]::Bounds($Main)
-        $bitmap = New-Object System.Drawing.Bitmap ($rect.Right - $rect.Left), ($rect.Bottom - $rect.Top)
-        $graphics = [Drawing.Graphics]::FromImage($bitmap)
-        $dc = $graphics.GetHdc()
-        try { if (-not [MdiSmokeNative]::PrintWindow($Main, $dc, 2)) { throw 'JSON editor capture failed' } }
-        finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
-        $jsonScreenshot = Join-Path ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Screenshot))) ([IO.Path]::GetFileNameWithoutExtension($Screenshot) + '-pretty.png')
-        try { $bitmap.Save($jsonScreenshot, [Drawing.Imaging.ImageFormat]::Png) }
-        finally { $bitmap.Dispose() }
+        Save-BodyScreenshot '-pretty'
         [MdiSmokeNative]::ReplaceText($body, $compact)
     }
     Select-ResponseMode 0
@@ -150,12 +154,38 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Assert-Check ([MdiSmokeNative]::ControlText($headers) -ceq "Content-Type: text/plain`r`nX-A: one`r`nX-A: two" -and -not [MdiSmokeNative]::IsWindowEnabled($formatJson)) 'Plain text selection updates only Content-Type and disables JSON formatting'
     [MdiSmokeNative]::Send($body, 4003, 0, -1) | Out-Null
     Assert-Check ([MdiSmokeNative]::Send($body, 2010, 2, 0).ToInt64() -eq 0) 'Plain text mode removes JSON token styling'
-    Select-BodyType 3
-    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 1 -and [MdiSmokeNative]::ControlText($headers).StartsWith('Content-Type: text/plain')) 'Disabled XML choice cannot change the request'
-    [MdiSmokeNative]::ReplaceText($headers, 'Content-Type: application/xml')
-    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::ControlText($headers) -ceq 'Content-Type: application/xml') 'Custom and existing XML headers remain editable without being replaced'
+    [MdiSmokeNative]::Send($contentType, 0x100, 0x28, 0) | Out-Null # Down arrow from plain text.
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::ControlText($headers) -ceq "Content-Type: application/xml`r`nX-A: one`r`nX-A: two" -and -not [MdiSmokeNative]::IsWindowEnabled($formatJson)) 'Keyboard selection reaches XML and updates only Content-Type with JSON formatting disabled'
+    $xml = '<root flag="yes"><!-- note --><item>' + $unicode + '&amp;<![CDATA[raw <tag>]]></item></root>' + "`r`n  "
+    [MdiSmokeNative]::ReplaceText($body, $xml)
+    [MdiSmokeNative]::Send($body, 4003, 0, -1) | Out-Null
+    $tagStyle = [MdiSmokeNative]::Send($body, 2010, $xml.IndexOf('root'), 0).ToInt64()
+    $attributeStyle = [MdiSmokeNative]::Send($body, 2010, $xml.IndexOf('flag'), 0).ToInt64()
+    $stringStyle = [MdiSmokeNative]::Send($body, 2010, ($xml.IndexOf('"yes"') + 1), 0).ToInt64()
+    Assert-Check ($tagStyle -in @(1, 2) -and $attributeStyle -in @(3, 4) -and $stringStyle -eq 6) 'XML tags, attributes and quoted values have distinct lexer styles'
+    [MdiSmokeNative]::ReplaceText($headers, 'Content-Type: TEXT/XML; charset=utf-8')
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::ControlText($headers) -ceq 'Content-Type: TEXT/XML; charset=utf-8' -and [MdiSmokeNative]::ControlText($body) -ceq $xml) 'Manual XML variants select XML mode without rewriting headers or body'
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $request2.ToInt64()) | Out-Null
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $request1.ToInt64()) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq $xml -and [MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 2) 'XML source and mode survive request switching'
+    Set-GuiRequest 1 "$HttpBase/xml-echo" $xml 'Content-Type: application/xml'
+    Start-GuiSend
+    Wait-GuiResponse
+    [MdiSmokeNative]::Send($responseBody, 4003, 0, -1) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $xml -and [MdiSmokeNative]::Send($responseBody, 2010, 1, 0).ToInt64() -in @(1, 2)) 'XML suffix response is colourised while request and response bytes remain exact'
+    Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($responseMode) -and [MdiSmokeNative]::Send($responseBody, 2140, 0, 0).ToInt64() -eq 1) 'XML responses stay read only with JSON Pretty disabled'
+    Save-BodyScreenshot '-xml'
+    Select-BodyType 1
+    [MdiSmokeNative]::Send($body, 4003, 0, -1) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Send($body, 2010, 1, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::ControlText($body) -ceq $xml -and [MdiSmokeNative]::Send($responseBody, 2010, 1, 0).ToInt64() -in @(1, 2)) 'Switching XML to plain text clears request styles and keeps the XML response mode independent'
+    [MdiSmokeNative]::ReplaceText($body, $compact)
+    Select-BodyType 0
+    [MdiSmokeNative]::Send($body, 4003, 0, -1) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Send($body, 2010, 2, 0).ToInt64() -ne [MdiSmokeNative]::Send($body, 2010, 5, 0).ToInt64() -and [MdiSmokeNative]::IsWindowEnabled($formatJson)) 'Switching XML/plain text back to JSON restores JSON highlighting and formatting'
+    [MdiSmokeNative]::ReplaceText($headers, 'Content-Type: application/octet-stream')
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 3) 'Unrecognised media types retain custom mode'
     [MdiSmokeNative]::ReplaceText($headers, '')
-    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::ControlText($headers) -ceq '') 'Existing requests can retain an absent Content-Type'
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 3 -and [MdiSmokeNative]::ControlText($headers) -ceq '') 'Existing requests can retain an absent Content-Type'
 
     foreach ($code in @(400, 500)) {
         Set-GuiRequest 0 "$HttpBase/status/$code"

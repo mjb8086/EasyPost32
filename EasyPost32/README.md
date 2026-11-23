@@ -22,8 +22,13 @@ Request and response bodies use native Scintilla/Lexilla controls. JSON keys,
 strings, numbers and literals are coloured when the corresponding request or
 response has a JSON Content-Type (including `+json` types and charset parameters).
 Incomplete JSON remains editable. Each response follows its own headers.
-The request body selector offers `application/json` and `text/plain`; XML is
-visible but disabled for now. It updates the existing Content-Type header and
+XML bodies also receive syntax colouring for tags, attributes, strings,
+comments, entities and CDATA. This recognises `application/xml`, `text/xml`
+and `+xml` types with optional charset parameters. Colouring leaves XML source
+unchanged and does not expand entities or fetch external content.
+
+The request body selector offers `application/json`, `text/plain` and
+`application/xml`. It updates the existing Content-Type header and
 preserves other header lines. Explicit selection consolidates duplicate
 Content-Type headers. Manual header edits update the selector. Existing absent,
 custom or conflicting headers show **None / Custom (edit headers)** and stay
@@ -47,8 +52,9 @@ Scintilla and Lexilla are pinned through the existing vcpkg baseline. Run
 `tests\SetupHttp.ps1` once to restore dependencies after updating the manifest.
 MSBuild copies their two DLLs and licence notices beside the executable; include
 those files when distributing the application. The Release DLLs total about
-1.85 MiB (Scintilla 5.6.7 and Lexilla 5.4.6). XML colouring can later use
-Lexilla's existing XML lexer; XML formatting is not implemented.
+1.85 MiB (Scintilla 5.6.7 and Lexilla 5.4.6). XML colouring uses the included
+XML lexer without another dependency. Formatting and response Pretty remain
+JSON-only; XML validation and formatting are not implemented.
 
 **Collections can now be saved as versioned `.dp32.json` files.** File > Open,
 Save and Save As use native Windows file dialogs. Modified documents prompt to
@@ -546,6 +552,33 @@ For a manual review, create a request, paste compact JSON and press Format JSON;
 Ctrl+Z in the body restores its prior text. Switch to text/plain and confirm
 colours disappear without changing the body. Use the loopback `/json-echo`
 endpoint to compare response Raw/Pretty, and try malformed JSON to see the
-inline diagnostic. The XML preset remains greyed out. Arbitrary DPI/monitor
-changes, assistive technology, reverse keyboard traversal and manual Ctrl+Enter
-remain unverified; XML-specific colouring and formatting are deferred.
+inline diagnostic. Select XML to edit and inspect coloured XML without changing
+its whitespace. Arbitrary DPI/monitor changes, assistive technology, reverse
+keyboard traversal and manual Ctrl+Enter
+remain unverified; XML validation and formatting are deferred.
+
+## XML colouring follow-up (2026-11-22)
+
+XML is now enabled in the selector, after JSON and plain text and before the
+custom-header state. Keyboard selection, manual `text/xml` headers and `+xml`
+types activate Lexilla's XML lexer. Request/response colouring is independent;
+switching languages clears old token styles without changing body text.
+Format JSON and response Pretty remain available only for JSON.
+
+Full x64 Debug and Release solution builds passed without reported warnings or
+errors. Both configurations passed **91 native tests** and **205 GUI checks**,
+including exact XML UTF-8/whitespace echo, header preservation, request switching,
+distinct XML token styles, arrow-key selection, XML/plain/JSON transitions,
+read-only responses and the earlier JSON/history/import regressions. Offline
+Postman schema checks passed. PowerShell/Python syntax and whitespace checks
+passed; `build/xml-debug-xml.png` and `build/xml-release-xml.png` were inspected.
+No dependency was added. The DPI/accessibility limitations above still apply.
+
+Verification used the same MSBuild solution commands and, for each configuration:
+
+```powershell
+powershell.exe -NoProfile -File .\tests\TestHttp.ps1 -Configuration Debug -SkipBuild
+powershell.exe -NoProfile -File .\tests\TestHttp.ps1 -Configuration Release -SkipBuild
+powershell.exe -NoProfile -File .\tests\TestGuiHttp.ps1 -Configuration Debug -SkipBuild -Screenshot .\build\xml-debug.png
+powershell.exe -NoProfile -File .\tests\TestGuiHttp.ps1 -Configuration Release -SkipBuild -Screenshot .\build\xml-release.png
+```

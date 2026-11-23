@@ -82,14 +82,18 @@ void CBodyEditor::ReplaceText(const std::string& text)
     SendMessage(SCI_ENDUNDOACTION);
     SendMessage(SCI_GOTOPOS, 0);
 }
-void CBodyEditor::SetJson(bool enabled)
+void CBodyEditor::SetBodyType(easypost::BodyType type)
 {
-    if (m_json == enabled) return;
-    m_json = enabled;
-    SendMessage(SCI_SETILEXER, 0, reinterpret_cast<LPARAM>(libraries.createLexer(enabled ? "json" : "null")));
+    using enum easypost::BodyType;
+    if (type != Json && type != Xml) type = Plain;
+    if (m_type == type) return;
+    m_type = type;
+    SendMessage(SCI_SETILEXER, 0, reinterpret_cast<LPARAM>(libraries.createLexer(type == Json ? "json" : type == Xml ? "xml" : "null")));
     // The null lexer does not overwrite existing token styles.
     SendMessage(SCI_CLEARDOCUMENTSTYLE);
-    if (enabled)
+    SendMessage(SCI_STYLECLEARALL); // Lexer style numbers overlap; reset the previous palette.
+    SendMessage(SCI_SETKEYWORDS, 0, reinterpret_cast<LPARAM>(""));
+    if (type == Json)
     {
         SendMessage(SCI_STYLESETFORE, SCE_JSON_PROPERTYNAME, RGB(128, 32, 96));
         SendMessage(SCI_STYLESETFORE, SCE_JSON_STRING, RGB(0, 112, 48));
@@ -99,6 +103,19 @@ void CBodyEditor::SetJson(bool enabled)
         SendMessage(SCI_STYLESETFORE, SCE_JSON_ESCAPESEQUENCE, RGB(160, 64, 0));
         SendMessage(SCI_SETKEYWORDS, 0, reinterpret_cast<LPARAM>("true false null"));
         SendMessage(SCI_SETPROPERTY, reinterpret_cast<WPARAM>("lexer.json.escape.sequence"), reinterpret_cast<LPARAM>("1"));
+    }
+    else if (type == Xml)
+    {
+        for (int style : { SCE_H_TAG, SCE_H_TAGUNKNOWN, SCE_H_TAGEND, SCE_H_XMLSTART, SCE_H_XMLEND, SCE_H_SGML_COMMAND })
+            SendMessage(SCI_STYLESETFORE, style, RGB(0, 64, 192));
+        for (int style : { SCE_H_ATTRIBUTE, SCE_H_ATTRIBUTEUNKNOWN })
+            SendMessage(SCI_STYLESETFORE, style, RGB(128, 32, 96));
+        for (int style : { SCE_H_DOUBLESTRING, SCE_H_SINGLESTRING, SCE_H_CDATA, SCE_H_SGML_DOUBLESTRING, SCE_H_SGML_SIMPLESTRING })
+            SendMessage(SCI_STYLESETFORE, style, RGB(0, 112, 48));
+        for (int style : { SCE_H_COMMENT, SCE_H_SGML_COMMENT })
+            SendMessage(SCI_STYLESETFORE, style, RGB(112, 112, 112));
+        SendMessage(SCI_STYLESETFORE, SCE_H_ENTITY, RGB(160, 64, 0));
+        SendMessage(SCI_SETPROPERTY, reinterpret_cast<WPARAM>("lexer.xml.allow.scripts"), reinterpret_cast<LPARAM>("0"));
     }
     SendMessage(SCI_COLOURISE, 0, -1);
 }

@@ -69,6 +69,11 @@ async def json_echo(request: Request):
     return Response(await request.body(), media_type="application/problem+json")
 
 
+@app.api_route("/xml-echo", methods=METHODS)
+async def xml_echo(request: Request):
+    return Response(await request.body(), media_type="application/soap+xml")
+
+
 @app.get("/status/{code}")
 async def status(code: int):
     return PlainTextResponse(f"fixture status {code}", status_code=code)

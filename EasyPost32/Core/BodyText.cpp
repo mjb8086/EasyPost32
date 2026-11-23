@@ -149,6 +149,16 @@ bool IsJsonMediaType(std::string_view value)
     return HeaderNameEquals(type, "application/json") ||
         (slash != type.npos && slash > 0 && type.size() > slash + 6 && HeaderNameEquals(type.substr(type.size() - 5), "+json"));
 }
+BodyType MediaBodyType(std::string_view value)
+{
+    if (IsJsonMediaType(value)) return BodyType::Json;
+    const auto type = MediaType(value);
+    const auto slash = type.find('/');
+    if (HeaderNameEquals(type, "application/xml") || HeaderNameEquals(type, "text/xml") ||
+        (slash != type.npos && slash > 0 && type.size() > slash + 5 && HeaderNameEquals(type.substr(type.size() - 4), "+xml")))
+        return BodyType::Xml;
+    return HeaderNameEquals(type, "text/plain") ? BodyType::Plain : BodyType::Custom;
+}
 BodyType RequestBodyType(std::string_view headers)
 {
     BodyType result = BodyType::None;
@@ -162,8 +172,7 @@ BodyType RequestBodyType(std::string_view headers)
             if (found) return BodyType::Custom;
             found = true;
             const auto value = Trim(line.substr(line.find(':') + 1));
-            result = IsJsonMediaType(value) ? BodyType::Json :
-                HeaderNameEquals(MediaType(value), "text/plain") ? BodyType::Plain : BodyType::Custom;
+            result = MediaBodyType(value);
         }
         if (end == headers.npos) break;
         pos = end + 1;

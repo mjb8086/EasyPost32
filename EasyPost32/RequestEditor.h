@@ -3,12 +3,6 @@
 #include <string>
 #include "BodyEditor.h"
 
-class CContentTypeCombo : public CComboBox
-{
-    void DrawItem(LPDRAWITEMSTRUCT item) override;
-    void MeasureItem(LPMEASUREITEMSTRUCT item) override;
-};
-
 // Explicit UTF-8 conversions are confined to the Windows UI boundary.
 CString FromUtf8(const std::string& text);
 std::string ToUtf8(const CString& text);
@@ -42,7 +36,7 @@ private:
     void UpdateBodyType();
     void ShowFormatNotice(const CString& text);
     CComboBox m_method;
-    CContentTypeCombo m_contentType;
+    CComboBox m_contentType;
     CEdit m_url;
     CEdit m_headers;
     CBodyEditor m_body;

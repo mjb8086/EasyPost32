@@ -4,8 +4,9 @@
 
 namespace easypost
 {
-enum class BodyType { None, Json, Plain, Custom };
+enum class BodyType { None, Json, Xml, Plain, Custom };
 bool IsJsonMediaType(std::string_view value);
+BodyType MediaBodyType(std::string_view value);
 bool HeaderNameEquals(std::string_view left, std::string_view right);
 BodyType RequestBodyType(std::string_view headers);
 // Replace Content-Type lines only, preserving all other header source bytes.

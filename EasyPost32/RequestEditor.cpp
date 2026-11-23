@@ -6,28 +6,6 @@
 #include "Core/BodyText.h"
 #include <algorithm>
 
-void CContentTypeCombo::DrawItem(LPDRAWITEMSTRUCT item)
-{
-    CDC dc;
-    dc.Attach(item->hDC);
-    const bool selected = (item->itemState & ODS_SELECTED) != 0;
-    dc.FillSolidRect(&item->rcItem, GetSysColor(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
-    dc.SetBkMode(TRANSPARENT);
-    dc.SetTextColor(GetSysColor(item->itemID == 3 || (item->itemState & ODS_DISABLED) ?
-        COLOR_GRAYTEXT : selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
-    CString text;
-    if (item->itemID != static_cast<UINT>(-1)) GetLBText(static_cast<int>(item->itemID), text);
-    CRect rect(item->rcItem);
-    rect.DeflateRect(4, 0);
-    dc.DrawText(text, rect, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
-    if (item->itemState & ODS_FOCUS) dc.DrawFocusRect(&item->rcItem);
-    dc.Detach();
-}
-void CContentTypeCombo::MeasureItem(LPMEASUREITEMSTRUCT item)
-{
-    item->itemHeight = MulDiv(22, static_cast<int>(GetDpiForWindow(GetSafeHwnd())), 96);
-}
-
 CString FromUtf8(const std::string& text)
 {
     if (text.empty())
@@ -89,11 +67,8 @@ void CRequestEditor::OnInitialUpdate()
     m_url.SetLimitText(0);
     m_headers.SetLimitText(0);
     m_body.Initialize(false);
-    for (const auto* type : { L"application/json", L"text/plain", L"None / Custom (edit headers)", L"application/xml (unavailable)" })
+    for (const auto* type : { L"application/json", L"text/plain", L"application/xml", L"None / Custom (edit headers)" })
         m_contentType.AddString(type);
-    const int itemHeight = MulDiv(22, static_cast<int>(GetDpiForWindow(m_hWnd)), 96);
-    m_contentType.SetItemHeight(-1, itemHeight);
-    m_contentType.SetItemHeight(0, itemHeight);
     m_sourceFont.CreatePointFont(100, L"Consolas");
     m_headers.SetFont(&m_sourceFont);
     OnUpdate(nullptr, 0, nullptr);
@@ -176,8 +151,8 @@ void CRequestEditor::OnDraftChanged()
 void CRequestEditor::UpdateBodyType()
 {
     const auto type = easypost::RequestBodyType(static_cast<CCollectionDoc*>(GetDocument())->CurrentRequest().headersText);
-    m_contentType.SetCurSel(type == easypost::BodyType::Json ? 0 : type == easypost::BodyType::Plain ? 1 : 2);
-    m_body.SetJson(type == easypost::BodyType::Json);
+    m_contentType.SetCurSel(type == easypost::BodyType::Json ? 0 : type == easypost::BodyType::Plain ? 1 : type == easypost::BodyType::Xml ? 2 : 3);
+    m_body.SetBodyType(type);
 }
 void CRequestEditor::OnBodyChanged(NMHDR* notification, LRESULT* result)
 {
@@ -189,9 +164,10 @@ void CRequestEditor::OnContentTypeChanged()
 {
     const int selected = m_contentType.GetCurSel();
     if (m_loading || selected == CB_ERR) return;
-    if (selected >= 2) { UpdateBodyType(); return; } // Custom headers stay editable; XML is disabled.
+    if (selected == 3) { UpdateBodyType(); return; } // Custom headers stay editable.
     const auto& request = static_cast<CCollectionDoc*>(GetDocument())->CurrentRequest();
-    const auto headers = easypost::WithContentType(request.headersText, selected == 0 ? "application/json" : "text/plain");
+    const auto headers = easypost::WithContentType(request.headersText,
+        selected == 0 ? "application/json" : selected == 2 ? "application/xml" : "text/plain");
     // A multiline EDIT does not emit EN_CHANGE for WM_SETTEXT.
     m_loading = true;
     m_headers.SetWindowText(FromUtf8(headers));

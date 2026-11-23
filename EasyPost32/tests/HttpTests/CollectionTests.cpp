@@ -95,8 +95,21 @@ void RunCollectionTests(const std::string& base, const std::function<void(const 
             !IsJsonMediaType("application/jsonp") && !IsJsonMediaType("+json"), "JSON suffix handling incorrect");
         Require(RequestBodyType("Content-Type: text/plain; charset=utf-8") == BodyType::Plain, "Plain text not recognised");
         Require(RequestBodyType("Content-Type: {{type}}") == BodyType::Custom &&
-            RequestBodyType("Content-Type: application/xml") == BodyType::Custom &&
+            RequestBodyType("Content-Type: application/octet-stream") == BodyType::Custom &&
             RequestBodyType("Content-Type: application/json\nContent-Type: text/plain") == BodyType::Custom, "Custom/conflicting headers overwritten");
+    });
+    test("XML media types recognise parameters, text/xml and structured suffixes without altering headers", []
+    {
+        for (const auto* type : { "application/xml", "TEXT/XML; charset=utf-8", "application/soap+xml", "image/svg+xml; charset=UTF-8" })
+        {
+            Require(MediaBodyType(type) == BodyType::Xml &&
+                RequestBodyType(std::string("content-type: ") + type) == BodyType::Xml, "XML type not recognised");
+        }
+        Require(MediaBodyType("application/xml-dtd") == BodyType::Custom && MediaBodyType("text/html") == BodyType::Custom &&
+            MediaBodyType("+xml") == BodyType::Custom, "Non-XML type incorrectly recognised");
+        Require(RequestBodyType("Content-Type: application/xml\nContent-Type: text/plain") == BodyType::Custom, "Conflicting XML headers guessed");
+        const std::string headers = "X-Repeat: one\r\nContent-Type: text/xml; charset=utf-8\r\nX-Repeat: two";
+        Require(WithContentType(headers, "application/xml") == "X-Repeat: one\r\nContent-Type: application/xml\r\nX-Repeat: two", "XML selection changed unrelated headers");
     });
     test("Content type selection retains arbitrary header source and consolidates duplicates", []
     {

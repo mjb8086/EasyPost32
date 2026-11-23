@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include "Core/BodyText.h"
 #include <scintilla/Scintilla.h>
 
 // The only Scintilla boundary; collection/HTTP code continues to own UTF-8 text.
@@ -11,8 +12,8 @@ public:
     std::string Text() const;
     void SetText(const std::string& text);
     void ReplaceText(const std::string& text);
-    void SetJson(bool enabled);
+    void SetBodyType(easypost::BodyType type);
 private:
-    bool m_json = false;
+    easypost::BodyType m_type = easypost::BodyType::Plain;
     bool m_readOnly = false;
 };

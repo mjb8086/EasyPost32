@@ -24,7 +24,8 @@ private:
     CComboBox m_mode;
     std::string m_rawBody, m_prettyBody;
     std::string m_summaryText;
-    bool m_jsonBody = false, m_prettyReady = false;
+    easypost::BodyType m_bodyType = easypost::BodyType::Plain;
+    bool m_prettyReady = false;
     CFont m_sourceFont;
     std::shared_ptr<easypost::HttpJob> m_displayedJob;
     std::string m_displayedError;

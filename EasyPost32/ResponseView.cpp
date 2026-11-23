@@ -70,7 +70,7 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
     m_cancelling = run.cancelling;
     std::string summary = "Ready. Send a request to view its response.";
     std::string headers, body;
-    m_jsonBody = false;
+    m_bodyType = easypost::BodyType::Plain;
     m_prettyReady = false;
     m_prettyBody.clear();
     if (!run.preparationError.empty()) summary = "Request not sent: " + run.preparationError;
@@ -100,13 +100,13 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
                 contentType = header.second;
                 found = true;
             }
-        m_jsonBody = response.bodyIsText && easypost::IsJsonMediaType(contentType);
+        if (response.bodyIsText) m_bodyType = easypost::MediaBodyType(contentType);
     }
     m_summaryText = std::move(summary);
     m_headers.SetWindowText(FromUtf8(headers));
     m_rawBody = std::move(body);
     m_mode.SetCurSel(0);
-    m_mode.EnableWindow(m_jsonBody);
+    m_mode.EnableWindow(m_bodyType == easypost::BodyType::Json);
     DisplayBody();
 }
 
@@ -114,10 +114,11 @@ void CResponseView::DisplayBody()
 {
     SetDlgItemText(IDC_RESPONSE_SUMMARY, FromUtf8(m_summaryText));
     m_body.SetText(m_mode.GetCurSel() == 1 && m_prettyReady ? m_prettyBody : m_rawBody);
-    m_body.SetJson(m_jsonBody);
+    m_body.SetBodyType(m_bodyType);
 }
 void CResponseView::OnModeChanged()
 {
+    if (m_bodyType != easypost::BodyType::Json) { m_mode.SetCurSel(0); DisplayBody(); return; }
     if (m_mode.GetCurSel() == 1 && !m_prettyReady)
     {
         try { m_prettyBody = easypost::FormatJson(m_rawBody); m_prettyReady = true; }
