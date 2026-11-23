@@ -38,7 +38,8 @@ requests retain their original headers. The selector does not change `Accept`.
 **Format JSON** explicitly applies two-space indentation to the request body
 as one undoable edit. It preserves property order, duplicate keys, numeric
 spellings, string escapes and `{{variables}}`; no variable values are resolved.
-Malformed JSON remains untouched with a line/column diagnostic. Formatting
+Malformed JSON remains untouched with a line/column diagnostic in the main
+window's status bar. Formatting
 changes whitespace only, retains CRLF when present (otherwise LF), and does not
 repair syntax. It is limited to 32 MiB input/output and 128 nesting levels.
 Send always uses the current editor text without automatic formatting.
@@ -46,7 +47,8 @@ Send always uses the current editor text without automatic formatting.
 The response selector starts in **Raw** and offers **Pretty** for JSON responses.
 Pretty is a read-only formatted copy; Raw restores the exact captured text.
 Headers, transfer sizes, history snapshots and the original body are unchanged.
-Invalid JSON cannot be prettified and remains available in Raw.
+Invalid JSON cannot be prettified and remains available in Raw, with the error
+shown in the main status bar.
 
 Scintilla and Lexilla are pinned through the existing vcpkg baseline. Run
 `tests\SetupHttp.ps1` once to restore dependencies after updating the manifest.
@@ -73,12 +75,17 @@ in session memory for inspection and resend.
 Use Send or **Request > Send (Ctrl+Enter)**; **Cancel (Esc)** interrupts a pending
 transfer. Each request has its own pending/result state; repeated Send is blocked
 until that request completes. Other requests and collections remain usable.
+The main status bar follows the selected request: **Sending...** during a
+transfer, **Cancelling...** while cancelling, and **Done** on completion.
+HTTP and transport errors remain detailed in the response pane. Formatting
+notices and request-selection prompts also use the status bar; menu and toolbar
+help temporarily replace that text and restore it afterwards.
 Edits made while sending affect the next Send; the displayed response belongs
 to the last Send. Tab/Shift+Tab traverse tree, editor and response controls;
 F6/Shift+F6 switch those three panes.
 
 **Verify TLS certificate and hostname** is checked by default for each request.
-Unchecking it is an explicit override, shown by a warning in the editor and on
+Unchecking it is an explicit override, shown by a warning beside the checkbox and on
 the resulting response. This setting is locked during its pending transfer;
 re-enabling it does not hide the warning on an earlier unverified response.
 Timeouts remain 5 seconds to connect and 30 seconds total. Closing a collection
@@ -552,7 +559,7 @@ For a manual review, create a request, paste compact JSON and press Format JSON;
 Ctrl+Z in the body restores its prior text. Switch to text/plain and confirm
 colours disappear without changing the body. Use the loopback `/json-echo`
 endpoint to compare response Raw/Pretty, and try malformed JSON to see the
-inline diagnostic. Select XML to edit and inspect coloured XML without changing
+status-bar diagnostic. Select XML to edit and inspect coloured XML without changing
 its whitespace. Arbitrary DPI/monitor changes, assistive technology, reverse
 keyboard traversal and manual Ctrl+Enter
 remain unverified; XML validation and formatting are deferred.
@@ -582,3 +589,25 @@ powershell.exe -NoProfile -File .\tests\TestHttp.ps1 -Configuration Release -Ski
 powershell.exe -NoProfile -File .\tests\TestGuiHttp.ps1 -Configuration Debug -SkipBuild -Screenshot .\build\xml-debug.png
 powershell.exe -NoProfile -File .\tests\TestGuiHttp.ps1 -Configuration Release -SkipBuild -Screenshot .\build\xml-release.png
 ```
+
+## Status bar feedback verification (2026-11-23)
+
+The notice area below Verify TLS has been removed and its space reclaimed.
+Request Format JSON and response Pretty errors now appear in the main status
+bar. Selection prompts and formatting confirmations also use that bar; the
+TLS-disabled warning appears beside the checkbox and remains on the response.
+
+MSBuild x64 Debug and Release solution builds passed. In each configuration,
+`tests\TestHttp.ps1 -Configuration <Debug|Release> -SkipBuild` passed **91 native
+tests**, and `tests\TestGuiHttp.ps1 -Configuration <Debug|Release> -SkipBuild`
+passed **215 GUI checks**. Offline Postman schema checks and `git diff --check`
+passed. The GUI checks exercise Sending/Done, cancellation, persistent JSON
+diagnostics, native menu help, request selection and MDI activation/closure.
+Debug and Release `build/status-*-json-error.png` captures were inspected.
+
+For manual review, paste invalid JSON and press Format JSON: the body must stay
+unchanged and the bottom status bar must show the line/column error. Hover a
+toolbar button or open a menu, then leave it: the diagnostic should return.
+Send a slow loopback request to observe Sending followed by Done; inspect
+transfer failures in the response pane. Uncheck Verify TLS to see its warning
+beside the checkbox. Other DPI settings and screen readers were not verified.

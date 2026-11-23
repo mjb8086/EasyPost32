@@ -125,7 +125,7 @@ void CResponseView::OnModeChanged()
         catch (const std::exception& error)
         {
             m_mode.SetCurSel(0);
-            SetDlgItemText(IDC_RESPONSE_SUMMARY, FromUtf8(m_summaryText + "\r\nPretty unavailable: " + error.what()));
+            static_cast<CCollectionDoc*>(GetDocument())->SetStatusNotice(std::string("Pretty unavailable: ") + error.what());
             return;
         }
     }

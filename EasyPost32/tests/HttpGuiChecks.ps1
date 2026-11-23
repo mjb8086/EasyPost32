@@ -17,6 +17,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     $responseHeaders = [MdiSmokeNative]::Control($child, 1008)
     $responseBody = [MdiSmokeNative]::Control($child, 1009)
     $form = [MdiSmokeNative]::GetParent($method)
+    $statusBar = [MdiSmokeNative]::FirstClass($Main, 'msctls_statusbar32')
     $tree = [MdiSmokeNative]::Tree($child)
     $root = [MdiSmokeNative]::Send($tree, 0x110A, 0, 0)
     $request1 = [MdiSmokeNative]::Send($tree, 0x110A, 4, $root.ToInt64())
@@ -44,6 +45,15 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     function Get-GuiHex([string]$Text) {
         return [BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes($Text)).Replace('-', '').ToLowerInvariant()
     }
+    function Wait-GuiStatus([string]$Expected) {
+        $deadline = [DateTime]::UtcNow.AddSeconds(2)
+        do {
+            $text = [MdiSmokeNative]::ControlText($statusBar)
+            if ($text -ceq $Expected) { return }
+            Start-Sleep -Milliseconds 25
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw "Status bar did not show '$Expected': $text"
+    }
 
     Assert-Check ($summary -ne [IntPtr]::Zero -and $responseHeaders -ne [IntPtr]::Zero -and $responseBody -ne [IntPtr]::Zero) 'Response summary, headers and raw body are native controls'
     Assert-Check ([MdiSmokeNative]::Send($tls, 0xF0, 0, 0).ToInt64() -eq 1) 'TLS certificate and hostname validation are enabled by default'
@@ -65,6 +75,8 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Start-GuiSend
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $jsonBody -and [MdiSmokeNative]::ControlText($body) -ceq $jsonBody) 'Raw JSON response and request preserve whitespace, Unicode and final newlines'
+    Wait-GuiStatus 'Done'
+    Assert-Check ($true) 'Completed request shows Done in the main status bar'
     # Read-only native edits reject user input. EM_REPLACESEL intentionally
     # remains available to an application even on an ES_READONLY control.
     [MdiSmokeNative]::Send($responseBody, 0xB1, 0, -1) | Out-Null
@@ -109,6 +121,8 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Assert-Check ([MdiSmokeNative]::Send($body, 2010, 2, 0).ToInt64() -ne [MdiSmokeNative]::Send($body, 2010, 5, 0).ToInt64()) 'JSON property and number have different lexer styles'
     [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
     $pretty = [MdiSmokeNative]::ControlText($body)
+    Wait-GuiStatus 'JSON formatted. Ctrl+Z in the body undoes formatting.'
+    Assert-Check ($true) 'JSON formatting confirmation uses the main status bar'
     Assert-Check ($pretty.Contains("`n  `"z`": 1e+9,") -and $pretty.Contains('"a": -0.00') -and $pretty.Contains('"a": 2') -and $pretty.Contains($unicode)) 'Request formatting preserves property order, duplicate keys, numeric tokens and Unicode'
     [MdiSmokeNative]::Send($body, 2176, 0, 0) | Out-Null # SCI_UNDO
     Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq $compact) 'A single undo restores the complete unformatted request'
@@ -139,7 +153,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Start-GuiSend
     Wait-GuiResponse
     Select-ResponseMode 1
-    Assert-Check ([MdiSmokeNative]::ControlText($summary).Contains('Pretty unavailable:') -and [MdiSmokeNative]::ControlText($summary).Contains('column')) 'Malformed JSON response gives an inline formatting diagnostic'
+    Assert-Check ([MdiSmokeNative]::ControlText($statusBar).Contains('Pretty unavailable:') -and [MdiSmokeNative]::ControlText($statusBar).Contains('column') -and -not [MdiSmokeNative]::ControlText($summary).Contains('Pretty unavailable:')) 'Malformed JSON response reports its formatting error in the main status bar and retains response metadata'
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq '{"private": }' -and [MdiSmokeNative]::Send($responseMode, 0x147, 0, 0).ToInt64() -eq 0) 'Malformed JSON response stays unchanged in Raw view'
     $template = '{"n":{{count}},"s":"{{token}}"}'
     [MdiSmokeNative]::ReplaceText($body, $template)
@@ -147,7 +161,32 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Assert-Check ([MdiSmokeNative]::ControlText($body).Contains('"n": {{count}}') -and [MdiSmokeNative]::ControlText($body).Contains('"s": "{{token}}"')) 'Formatting keeps unresolved request variables without resolving secrets'
     [MdiSmokeNative]::ReplaceText($body, '{"private": }')
     [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
-    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq '{"private": }' -and [MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($child, 1104)).Contains('column')) 'Invalid JSON remains untouched and reports its position'
+    $formatError = [MdiSmokeNative]::ControlText($statusBar)
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq '{"private": }' -and $formatError.Contains('column')) 'Invalid JSON remains untouched and reports its position in the main status bar'
+    Start-Sleep -Milliseconds 250
+    Assert-Check ([MdiSmokeNative]::ControlText($statusBar) -ceq $formatError -and -not $formatError.Contains('private')) 'JSON diagnostic survives idle updates without exposing body content'
+    Save-BodyScreenshot '-json-error'
+    # Native menu help temporarily takes the status pane, then restores the diagnostic.
+    $menu = [MdiSmokeNative]::GetMenu($Main)
+    [MdiSmokeNative]::Send($Main, 0x11F, 0xE103, $menu.ToInt64()) | Out-Null # WM_MENUSELECT / File Save
+    Wait-GuiStatus 'Save this collection locally'
+    Assert-Check ($true) 'Native menu help still uses the status bar'
+    [MdiSmokeNative]::Send($Main, 0x11F, 0xFFFF0000, 0) | Out-Null # Menu closed.
+    Assert-Check ([MdiSmokeNative]::ControlText($statusBar) -ceq $formatError) 'Leaving menu help restores the JSON diagnostic'
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $request2.ToInt64()) | Out-Null
+    Wait-GuiStatus 'Ready'
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $request1.ToInt64()) | Out-Null
+    Wait-GuiStatus $formatError
+    Assert-Check ($true) 'Status messages follow the selected request and return with it'
+    Invoke-CommandId 0xE100
+    Wait-GuiStatus 'Ready'
+    Invoke-CommandId 0xE102
+    Wait-GuiStatus $formatError
+    Assert-Check ($true) 'Changing active collections restores the correct request diagnostic'
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $root.ToInt64()) | Out-Null
+    Wait-GuiStatus 'Select a request in the collection tree.'
+    Assert-Check ($true) 'Selection prompt uses the main status bar when a folder or collection is selected'
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $request1.ToInt64()) | Out-Null
     [MdiSmokeNative]::ReplaceText($headers, "cOnTeNt-TyPe: Application/JSON; charset=utf-8`r`nX-A: one`r`nX-A: two")
     Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 0) 'Manual header changes synchronise the content-type selector'
     Select-BodyType 1
@@ -219,7 +258,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Transport error (TLS)')) 'Untrusted TLS certificate fails under the default GUI setting'
     [MdiSmokeNative]::Send($tls, 0xF5, 0, 0) | Out-Null
-    Assert-Check ([MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($child, 1104)).Contains('DISABLED')) 'Explicitly disabling TLS validation displays a warning'
+    Assert-Check ([MdiSmokeNative]::ControlText($tls).Contains('DISABLED')) 'Explicitly disabling TLS validation displays a warning beside the checkbox'
     Start-GuiSend
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('HTTP 200') -and [MdiSmokeNative]::ControlText($summary).Contains('TLS verification was DISABLED') -and [MdiSmokeNative]::ControlText($responseBody) -ceq 'ready') 'Explicit TLS override is honored and recorded visibly on its response'
@@ -229,6 +268,8 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Set-GuiRequest 1 "$HttpBase/slow-inspect" $jsonBody
     Start-GuiSend
     Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($send) -and [MdiSmokeNative]::IsWindowEnabled($cancel) -and [MdiSmokeNative]::ControlText($summary).StartsWith('Sending')) 'Pending request has a visible progress state and disables duplicate Send'
+    Wait-GuiStatus 'Sending...'
+    Assert-Check ($true) 'Pending request shows Sending in the main status bar'
     Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($tls)) 'In-flight TLS setting stays visible and cannot be changed for the active transfer'
     [MdiSmokeNative]::Send($form, 0x111, 1002, $send.ToInt64()) | Out-Null
     Invoke-CommandId 32771 # Also attempt a duplicate through the menu command.
@@ -259,6 +300,8 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Start-GuiSend
     [MdiSmokeNative]::Send($cancel, 0xF5, 0, 0) | Out-Null
     Wait-GuiResponse
+    Wait-GuiStatus 'Done'
+    Assert-Check ($true) 'Cancelled transfer finishes with Done while response metadata explains cancellation'
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Transport error (cancelled)') -and -not [MdiSmokeNative]::IsWindowEnabled($cancel)) 'Cancel interrupts a pending transfer and returns the editor to a usable state'
     Start-GuiSend
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Sending')) 'A cancelled request can be sent again before testing Escape'

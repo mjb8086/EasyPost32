@@ -91,6 +91,7 @@ void CCollectionDoc::PollCompletions()
         if (run.Pending() && run.job->Done())
         {
             run.completionDispatched = true;
+            run.statusNotice.clear();
             changed = true;
             if (run.recordHistory && theApp.history.enabled)
             {
@@ -133,6 +134,21 @@ const CCollectionDoc::RequestRun& CCollectionDoc::CurrentRun() const
     static const RequestRun empty;
     const auto found = m_runs.find(m_selectedId);
     return found == m_runs.end() ? empty : found->second;
+}
+CString CCollectionDoc::StatusText()
+{
+    if (!HasRequest()) return L"Select a request in the collection tree.";
+    const auto& run = CurrentRun();
+    if (!run.statusNotice.empty()) return FromUtf8(run.statusNotice);
+    if (run.Pending()) return run.cancelling ? L"Cancelling..." : L"Sending...";
+    if (!run.preparationError.empty()) return FromUtf8("Request not sent: " + run.preparationError);
+    if (run.job) return L"Done"; // HTTP and transport details remain in the response pane.
+    return L"Ready";
+}
+void CCollectionDoc::SetStatusNotice(std::string text)
+{
+    m_runs[m_selectedId].statusNotice = std::move(text);
+    if (auto* frame = static_cast<CMainFrame*>(AfxGetMainWnd())) frame->RefreshStatus();
 }
 void CCollectionDoc::SelectItem(const std::string& id)
 {
@@ -578,7 +594,33 @@ void CCollectionFrame::OnPreviousPane()
 
 BEGIN_MESSAGE_MAP(CMainFrame, CMDIFrameWnd)
     ON_WM_CREATE()
+    ON_WM_TIMER()
 END_MESSAGE_MAP()
+
+void CMainFrame::GetMessageString(UINT id, CString& text) const
+{
+    // MFC restores this idle message after menu/toolbar help is dismissed.
+    if (id == AFX_IDS_IDLEMESSAGE) text = m_idleStatus;
+    else CMDIFrameWnd::GetMessageString(id, text);
+}
+
+void CMainFrame::RefreshStatus()
+{
+    if (!m_statusBar.GetSafeHwnd()) return;
+    auto* child = MDIGetActive();
+    auto* document = child ? DYNAMIC_DOWNCAST(CCollectionDoc, child->GetActiveDocument()) : nullptr;
+    m_idleStatus = document ? document->StatusText() : CString(L"Ready");
+    // Keep native menu/toolbar help until the pointer or menu leaves it.
+    // Child frames can also restore MFC's default Ready text, so compare the pane.
+    if (GetTrackingID() == AFX_IDS_IDLEMESSAGE && m_statusBar.GetPaneText(0) != m_idleStatus)
+        SetMessageText(AFX_IDS_IDLEMESSAGE);
+}
+
+void CMainFrame::OnTimer(UINT_PTR timer)
+{
+    if (timer == 1) RefreshStatus(); // Also follow MDI activation and closed documents.
+    CMDIFrameWnd::OnTimer(timer);
+}
 
 int CMainFrame::OnCreate(LPCREATESTRUCT create)
 {
@@ -626,6 +668,8 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
     if (!m_statusBar.Create(this) ||
         !m_statusBar.SetIndicators(indicators, _countof(indicators)))
         return -1;
+
+    if (!SetTimer(1, 100, nullptr)) return -1;
 
     return 0;
 }

@@ -108,8 +108,9 @@ void CRequestEditor::UpdateActions()
     GetDlgItem(IDC_REQUEST_SEND)->EnableWindow(!run.Pending() && !document->CurrentRequest().url.empty());
     GetDlgItem(IDC_REQUEST_CANCEL)->EnableWindow(run.Pending() && !run.cancelling);
     GetDlgItem(IDC_VERIFY_TLS)->EnableWindow(hasRequest && !run.Pending());
-    SetDlgItemText(IDC_EDITOR_NOTICE, !hasRequest ? L"Select a request in the collection tree." :
-        document->CurrentRequest().verifyTls ? L"TLS verification enabled." : L"WARNING: TLS verification is DISABLED.");
+    SetDlgItemText(IDC_VERIFY_TLS, !hasRequest || document->CurrentRequest().verifyTls ?
+        L"&Verify TLS" : L"&Verify TLS (WARNING: TLS verification is DISABLED)");
+    if (auto* frame = static_cast<CMainFrame*>(AfxGetMainWnd())) frame->RefreshStatus();
 }
 
 void CRequestEditor::OnSend() { static_cast<CCollectionDoc*>(GetDocument())->Send(); }
@@ -145,6 +146,7 @@ void CRequestEditor::OnDraftChanged()
     UpdateBodyType();
     UpdateActions();
     if (request == previous) return;
+    document->SetStatusNotice({});
     document->Changed(this); // Refresh method labels without reloading this editor.
 }
 
@@ -198,8 +200,7 @@ void CRequestEditor::OnFormatJson()
 }
 void CRequestEditor::ShowFormatNotice(const CString& text)
 {
-    const auto& request = static_cast<CCollectionDoc*>(GetDocument())->CurrentRequest();
-    SetDlgItemText(IDC_EDITOR_NOTICE, request.verifyTls ? text : CString(L"WARNING: TLS verification is DISABLED.\r\n") + text);
+    static_cast<CCollectionDoc*>(GetDocument())->SetStatusNotice(ToUtf8(text));
 }
 
 void CRequestEditor::OnSize(UINT type, int width, int height)
@@ -238,9 +239,8 @@ void CRequestEditor::LayoutEditor()
     place(IDC_REQUEST_SEND, sendX, margin + label, sendWidth, row);
     place(IDC_REQUEST_CANCEL, cancelX, margin + label, sendWidth, row);
     place(IDC_VERIFY_TLS, margin, scale(62), width - 2 * margin, scale(22));
-    place(IDC_EDITOR_NOTICE, margin, scale(88), width - 2 * margin, scale(36));
-    const int headersY = scale(130);
-    const int headersHeight = (std::max)(scale(64), (height - scale(212)) / 3);
+    const int headersY = scale(108);
+    const int headersHeight = (std::max)(scale(64), (height - scale(190)) / 3);
     place(IDC_HEADERS_LABEL, margin, headersY - label, width - 2 * margin, label);
     place(IDC_REQUEST_HEADERS, margin, headersY, width - 2 * margin, headersHeight);
     const int bodyToolsY = headersY + headersHeight + gap;

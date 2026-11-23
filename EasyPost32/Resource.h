@@ -73,7 +73,6 @@
 #define IDC_URL_LABEL             1101
 #define IDC_HEADERS_LABEL         1102
 #define IDC_BODY_LABEL            1103
-#define IDC_EDITOR_NOTICE         1104
 #define IDD_EASYPOST32_DIALOG	102
 #define IDD_ABOUTBOX			103
 #define IDM_ABOUT				104

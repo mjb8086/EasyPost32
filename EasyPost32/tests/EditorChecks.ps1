@@ -11,7 +11,7 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     $form = [MdiSmokeNative]::GetParent($method)
     Assert-Check ($tree -ne [IntPtr]::Zero -and $method -ne [IntPtr]::Zero -and $url -ne [IntPtr]::Zero -and $headers -ne [IntPtr]::Zero -and $body -ne [IntPtr]::Zero) 'Each collection has a native tree and request editor'
     Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($send)) 'Send is disabled for an empty URL'
-    Assert-Check ([MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($first, 1104)).Contains('TLS verification enabled')) 'Editor reports the safe default TLS setting'
+    Assert-Check ([MdiSmokeNative]::Control($first, 1104) -eq [IntPtr]::Zero -and [MdiSmokeNative]::Send([MdiSmokeNative]::Control($first, 1006), 0xF0, 0, 0).ToInt64() -eq 1) 'TLS checkbox shows the safe default without a separate notice area'
 
     $root = [MdiSmokeNative]::Send($tree, 0x110A, 0, 0) # TVM_GETNEXTITEM / TVGN_ROOT
     $request1 = [MdiSmokeNative]::Send($tree, 0x110A, 4, $root.ToInt64())

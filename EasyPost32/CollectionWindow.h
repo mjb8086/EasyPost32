@@ -30,6 +30,7 @@ public:
     {
         std::shared_ptr<easypost::HttpJob> job;
         std::string preparationError;
+        std::string statusNotice;
         bool completionDispatched = false;
         bool cancelling = false;
         bool recordHistory = false;
@@ -38,6 +39,8 @@ public:
         bool Pending() const { return job && !completionDispatched; }
     };
     const RequestRun& CurrentRun() const;
+    CString StatusText();
+    void SetStatusNotice(std::string text);
     void Send();
     void Cancel();
     void PollCompletions();
@@ -119,12 +122,17 @@ private:
 
 class CMainFrame : public CMDIFrameWnd
 {
+public:
+    void RefreshStatus();
 protected:
+    void GetMessageString(UINT id, CString& text) const override;
     afx_msg int OnCreate(LPCREATESTRUCT create);
+    afx_msg void OnTimer(UINT_PTR timer);
     DECLARE_MESSAGE_MAP()
 
 private:
     CImageList m_toolbarImages;
     CToolBar m_toolbar;
     CStatusBar m_statusBar;
+    CString m_idleStatus = L"Ready";
 };
