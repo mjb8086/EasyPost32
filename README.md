@@ -16,3 +16,6 @@ EasyPost32 is the Postman demake. Create requests in JSON or XML and send them w
 - The 32 doesn’t mean 32-bit, but fully Win32!
 
 The HTTP Client that's made to be forgotten. 
+
+Try the local JSON/XML sample API and collection with the
+[Windows testing guide](EasyPost32/docs/TestingGuide.md).

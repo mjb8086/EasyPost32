@@ -1,5 +1,8 @@
 # EasyPost32 — native Windows HTTP client
 
+For the local JSON/XML API, sample collection and Windows Python setup, see the
+[testing guide](docs/TestingGuide.md).
+
 This project uses C++20, MFC document/view and classic MDI child windows.
 Each collection has a separate `CCollectionDoc` and `CCollectionFrame`, with a
 native splitter between a request tree (`CCollectionView`) and an editor
