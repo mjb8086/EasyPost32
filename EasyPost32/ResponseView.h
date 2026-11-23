@@ -1,5 +1,6 @@
 #pragma once
 #include "Http/HttpJobs.h"
+#include "BodyEditor.h"
 
 class CResponseView : public CFormView
 {
@@ -13,10 +14,17 @@ protected:
     void OnUpdate(CView* sender, LPARAM hint, CObject* object) override;
     BOOL PreTranslateMessage(MSG* message) override;
     afx_msg void OnSize(UINT type, int width, int height);
+    afx_msg void OnModeChanged();
     DECLARE_MESSAGE_MAP()
 private:
     void LayoutResponse();
-    CEdit m_headers, m_body;
+    void DisplayBody();
+    CEdit m_headers;
+    CBodyEditor m_body;
+    CComboBox m_mode;
+    std::string m_rawBody, m_prettyBody;
+    std::string m_summaryText;
+    bool m_jsonBody = false, m_prettyReady = false;
     CFont m_sourceFont;
     std::shared_ptr<easypost::HttpJob> m_displayedJob;
     std::string m_displayedError;

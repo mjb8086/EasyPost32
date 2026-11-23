@@ -155,7 +155,7 @@ Collection NewCollection(const std::string& name)
     {
         CollectionItem item;
         item.id = NewId();
-        item.request = RequestDraft{ requestName };
+        item.request = NewRequestDraft(requestName);
         collection.items.push_back(std::move(item));
     }
     return collection;

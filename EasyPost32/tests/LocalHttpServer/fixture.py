@@ -63,6 +63,12 @@ async def echo(request: Request):
     return Response(await request.body(), media_type="application/octet-stream")
 
 
+@app.api_route("/json-echo", methods=METHODS)
+async def json_echo(request: Request):
+    # Do not parse/reserialize: exercise both valid and malformed JSON responses.
+    return Response(await request.body(), media_type="application/problem+json")
+
+
 @app.get("/status/{code}")
 async def status(code: int):
     return PlainTextResponse(f"fixture status {code}", status_code=code)

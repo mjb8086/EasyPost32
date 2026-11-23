@@ -156,6 +156,7 @@
     <ClInclude Include="CollectionWindow.h" />
     <ClInclude Include="RequestDraft.h" />
     <ClInclude Include="RequestEditor.h" />
+    <ClInclude Include="BodyEditor.h" />
     <ClInclude Include="ResponseView.h" />
     <ClInclude Include="CollectionDialogs.h" />
     <ClInclude Include="RequestComposer.h" />
@@ -167,6 +168,7 @@
     <ClCompile Include="EasyPost32.cpp" />
     <ClCompile Include="CollectionWindow.cpp" />
     <ClCompile Include="RequestEditor.cpp" />
+    <ClCompile Include="BodyEditor.cpp" />
     <ClCompile Include="ResponseView.cpp" />
     <ClCompile Include="CollectionDialogs.cpp" />
   </ItemGroup>
@@ -190,4 +192,13 @@
   <Import Project="$(VcpkgRoot)scripts\buildsystems\msbuild\vcpkg.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="CopyBodyEditorLibraries" AfterTargets="Build">
+    <PropertyGroup>
+      <BodyEditorBin Condition="'$(Configuration)' == 'Debug'">$(VcpkgInstalledDir)$(VcpkgTriplet)\debug\bin\</BodyEditorBin>
+      <BodyEditorBin Condition="'$(Configuration)' != 'Debug'">$(VcpkgInstalledDir)$(VcpkgTriplet)\bin\</BodyEditorBin>
+    </PropertyGroup>
+    <Copy SourceFiles="$(BodyEditorBin)Scintilla.dll;$(BodyEditorBin)Lexilla.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(VcpkgInstalledDir)$(VcpkgTriplet)\share\scintilla\copyright" DestinationFiles="$(OutDir)Scintilla.LICENSE.txt" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(VcpkgInstalledDir)$(VcpkgTriplet)\share\lexilla\copyright" DestinationFiles="$(OutDir)Lexilla.LICENSE.txt" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

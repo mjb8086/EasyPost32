@@ -10,12 +10,45 @@ separator and Cascade. Hover over a button to see its tooltip.
 Save applies to the active collection, prompting for a path when it is new.
 One collection opens at startup; Ctrl+N creates another.
 
-Each collection starts with two blank requests. Edit GET, POST, PUT, PATCH,
+Each collection starts with two requests with empty URLs/bodies and a default
+`Content-Type: application/json` header. Edit GET, POST, PUT, PATCH,
 DELETE, HEAD or OPTIONS, a URL, ordered header lines, and a raw multiline body.
 Changes are retained when switching requests. Each document owns its own
 plain-C++ `RequestDraft` values, with UTF-8 text and explicit conversion at
 the Windows UI boundary. Repeated headers and unfinished header lines remain
-editable source text; raw bodies are never parsed or reformatted.
+editable source text; raw bodies are never automatically reformatted.
+
+Request and response bodies use native Scintilla/Lexilla controls. JSON keys,
+strings, numbers and literals are coloured when the corresponding request or
+response has a JSON Content-Type (including `+json` types and charset parameters).
+Incomplete JSON remains editable. Each response follows its own headers.
+The request body selector offers `application/json` and `text/plain`; XML is
+visible but disabled for now. It updates the existing Content-Type header and
+preserves other header lines. Explicit selection consolidates duplicate
+Content-Type headers. Manual header edits update the selector. Existing absent,
+custom or conflicting headers show **None / Custom (edit headers)** and stay
+unchanged until edited or a preset is explicitly chosen. Imported and reopened
+requests retain their original headers. The selector does not change `Accept`.
+
+**Format JSON** explicitly applies two-space indentation to the request body
+as one undoable edit. It preserves property order, duplicate keys, numeric
+spellings, string escapes and `{{variables}}`; no variable values are resolved.
+Malformed JSON remains untouched with a line/column diagnostic. Formatting
+changes whitespace only, retains CRLF when present (otherwise LF), and does not
+repair syntax. It is limited to 32 MiB input/output and 128 nesting levels.
+Send always uses the current editor text without automatic formatting.
+
+The response selector starts in **Raw** and offers **Pretty** for JSON responses.
+Pretty is a read-only formatted copy; Raw restores the exact captured text.
+Headers, transfer sizes, history snapshots and the original body are unchanged.
+Invalid JSON cannot be prettified and remains available in Raw.
+
+Scintilla and Lexilla are pinned through the existing vcpkg baseline. Run
+`tests\SetupHttp.ps1` once to restore dependencies after updating the manifest.
+MSBuild copies their two DLLs and licence notices beside the executable; include
+those files when distributing the application. The Release DLLs total about
+1.85 MiB (Scintilla 5.6.7 and Lexilla 5.4.6). XML colouring can later use
+Lexilla's existing XML lexer; XML formatting is not implemented.
 
 **Collections can now be saved as versioned `.dp32.json` files.** File > Open,
 Save and Save As use native Windows file dialogs. Modified documents prompt to
@@ -226,8 +259,9 @@ powershell.exe -NoProfile -File .\tests\TestGuiHttp.ps1 -TreeDragOnly -Configura
    lines, and a body containing JSON, Unicode, blank lines and trailing spaces.
 2. Select Request 2 and edit it differently. Switch back and forth; confirm
    each method, URL, header source and body is restored without formatting.
-3. Create a second collection with Ctrl+N. Confirm its requests start blank
-   and editing them does not overwrite the first collection.
+3. Create a second collection with Ctrl+N. Confirm its requests have empty URLs
+   and bodies with the default JSON Content-Type, and editing them does not
+   overwrite the first collection.
 4. Drag the splitter, resize or maximize the child, and check that fields remain
    accessible. Small windows scroll the form instead of shrinking fields away.
    Check Tab/Shift+Tab through tree, method, URL, headers and body, F6/Shift+F6
@@ -488,3 +522,30 @@ Cancel on a slow resend and Clear History while it is pending.
 The existing solution, project identity, icons and About dialog were retained.
 The original Win32 entry point was replaced because it supplied no MFC
 document/view or MDI implementation to adapt.
+
+## JSON body editor verification (2026-11-22)
+
+Full x64 Debug and Release solution builds passed with MSVC v145/C++20 without
+reported warnings or errors. Each configuration passed **90 native tests** and
+**198 GUI checks**, exit code 0, using the existing `TestHttp.ps1` and
+`TestGuiHttp.ps1` commands with `-SkipBuild`. The offline official Postman schema
+checks passed for the native and GUI exports.
+
+Checks cover JSON token preservation (including duplicate keys, huge numbers,
+escapes and Unicode), variables without substitution, invalid/oversized/deep
+input rejection, JSON media types, header synchronisation, defaults only for new
+requests, undo, coloured versus plain styles, exact formatted and unformatted
+sends, read-only Raw/Pretty views, inline error diagnostics, disabled XML,
+request switching, large bodies, keyboard traversal, cancellation and existing
+collection/history/import workflows. PowerShell/Python syntax and
+`git diff --check` passed. Debug/Release `build/json-*-pretty.png` screenshots
+were inspected at the current display scale. Temporary loopback fixtures and
+test application instances were cleaned up.
+
+For a manual review, create a request, paste compact JSON and press Format JSON;
+Ctrl+Z in the body restores its prior text. Switch to text/plain and confirm
+colours disappear without changing the body. Use the loopback `/json-echo`
+endpoint to compare response Raw/Pretty, and try malformed JSON to see the
+inline diagnostic. The XML preset remains greyed out. Arbitrary DPI/monitor
+changes, assistive technology, reverse keyboard traversal and manual Ctrl+Enter
+remain unverified; XML-specific colouring and formatting are deferred.

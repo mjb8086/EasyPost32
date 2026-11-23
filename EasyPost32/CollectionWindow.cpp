@@ -210,7 +210,7 @@ void CCollectionDoc::EditItem(UINT command)
             selected ? easypost::ItemSiblings(m_collection.items, selected->id) : &m_collection.items;
         easypost::CollectionItem item;
         item.id = easypost::NewId();
-        if (command == ID_ITEM_NEW_REQUEST) item.request = RequestDraft{ ToUtf8(dialog.name) };
+        if (command == ID_ITEM_NEW_REQUEST) item.request = NewRequestDraft(ToUtf8(dialog.name));
         else item.folderName = ToUtf8(dialog.name);
         m_selectedId = item.id;
         destination->push_back(std::move(item));

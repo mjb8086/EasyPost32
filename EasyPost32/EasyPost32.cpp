@@ -5,6 +5,7 @@
 #include "CollectionDialogs.h"
 #include "RequestEditor.h"
 #include "Core/Interop.h"
+#include "BodyEditor.h"
 #include <afxdlgs.h>
 
 BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
@@ -50,6 +51,12 @@ BOOL CEasyPost32App::InitInstance()
     INITCOMMONCONTROLSEX controls{ sizeof(controls), ICC_WIN95_CLASSES };
     if (!InitCommonControlsEx(&controls) || !CWinApp::InitInstance())
         return FALSE;
+
+    if (!CBodyEditor::LoadLibraries())
+    {
+        AfxMessageBox(L"The body editor could not be loaded. Keep Scintilla.dll and Lexilla.dll beside EasyPost32.exe.");
+        return FALSE;
+    }
 
     // No shell registration, recent-file list, online setup or startup requests.
     m_pDocManager = new CCollectionDocManager;

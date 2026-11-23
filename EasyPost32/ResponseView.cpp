@@ -3,6 +3,7 @@
 #include "CollectionWindow.h"
 #include "RequestEditor.h"
 #include "ResponseView.h"
+#include "Core/BodyText.h"
 #include <algorithm>
 
 namespace
@@ -31,6 +32,7 @@ IMPLEMENT_DYNCREATE(CResponseView, CFormView)
 CResponseView::CResponseView() : CFormView(IDD_RESPONSE_VIEW) {}
 BEGIN_MESSAGE_MAP(CResponseView, CFormView)
     ON_WM_SIZE()
+    ON_CBN_SELCHANGE(IDC_RESPONSE_MODE, &CResponseView::OnModeChanged)
 END_MESSAGE_MAP()
 
 void CResponseView::DoDataExchange(CDataExchange* exchange)
@@ -38,6 +40,7 @@ void CResponseView::DoDataExchange(CDataExchange* exchange)
     CFormView::DoDataExchange(exchange);
     DDX_Control(exchange, IDC_RESPONSE_HEADERS, m_headers);
     DDX_Control(exchange, IDC_RESPONSE_BODY, m_body);
+    DDX_Control(exchange, IDC_RESPONSE_MODE, m_mode);
 }
 
 void CResponseView::OnInitialUpdate()
@@ -45,9 +48,11 @@ void CResponseView::OnInitialUpdate()
     CFormView::OnInitialUpdate();
     m_sourceFont.CreatePointFont(100, L"Consolas");
     m_headers.SetFont(&m_sourceFont);
-    m_body.SetFont(&m_sourceFont);
+    m_body.Initialize(true);
+    m_mode.AddString(L"Raw");
+    m_mode.AddString(L"Pretty");
+    m_mode.SetCurSel(0);
     m_headers.SetLimitText(0);
-    m_body.SetLimitText(0);
     OnUpdate(nullptr, 0, nullptr);
     LayoutResponse();
 }
@@ -65,6 +70,9 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
     m_cancelling = run.cancelling;
     std::string summary = "Ready. Send a request to view its response.";
     std::string headers, body;
+    m_jsonBody = false;
+    m_prettyReady = false;
+    m_prettyBody.clear();
     if (!run.preparationError.empty()) summary = "Request not sent: " + run.preparationError;
     else if (run.Pending()) summary = run.cancelling ? "Cancelling request..." : "Sending request...";
     else if (run.job)
@@ -83,10 +91,44 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
         body = response.bodyIsText ? response.body :
             "[Binary or non-UTF-8 response: " + std::to_string(response.body.size()) +
             " captured bytes. Text display suppressed.]";
+        std::string contentType;
+        bool found = false;
+        for (const auto& header : response.headers)
+            if (easypost::HeaderNameEquals(header.first, "Content-Type"))
+            {
+                if (found) { contentType.clear(); break; }
+                contentType = header.second;
+                found = true;
+            }
+        m_jsonBody = response.bodyIsText && easypost::IsJsonMediaType(contentType);
     }
-    SetDlgItemText(IDC_RESPONSE_SUMMARY, FromUtf8(summary));
+    m_summaryText = std::move(summary);
     m_headers.SetWindowText(FromUtf8(headers));
-    m_body.SetWindowText(FromUtf8(body));
+    m_rawBody = std::move(body);
+    m_mode.SetCurSel(0);
+    m_mode.EnableWindow(m_jsonBody);
+    DisplayBody();
+}
+
+void CResponseView::DisplayBody()
+{
+    SetDlgItemText(IDC_RESPONSE_SUMMARY, FromUtf8(m_summaryText));
+    m_body.SetText(m_mode.GetCurSel() == 1 && m_prettyReady ? m_prettyBody : m_rawBody);
+    m_body.SetJson(m_jsonBody);
+}
+void CResponseView::OnModeChanged()
+{
+    if (m_mode.GetCurSel() == 1 && !m_prettyReady)
+    {
+        try { m_prettyBody = easypost::FormatJson(m_rawBody); m_prettyReady = true; }
+        catch (const std::exception& error)
+        {
+            m_mode.SetCurSel(0);
+            SetDlgItemText(IDC_RESPONSE_SUMMARY, FromUtf8(m_summaryText + "\r\nPretty unavailable: " + error.what()));
+            return;
+        }
+    }
+    DisplayBody();
 }
 
 void CResponseView::OnSize(UINT type, int width, int height)
@@ -109,12 +151,13 @@ void CResponseView::LayoutResponse()
     const auto scroll = GetScrollPosition();
     auto place = [this, scroll](int id, int x, int y, int w, int h)
         { GetDlgItem(id)->MoveWindow(x - scroll.x, y - scroll.y, w, h); };
-    const int margin = scale(10), gap = scale(8), label = scale(20), top = scale(104);
+    const int margin = scale(10), gap = scale(8), label = scale(20), top = scale(112);
     const int headerWidth = (width - 2 * margin - gap) / 3;
     const int bodyX = margin + headerWidth + gap;
     place(IDC_RESPONSE_SUMMARY, margin, margin, width - 2 * margin, scale(66));
     place(IDC_RESPONSE_HEADERS_LABEL, margin, top - label, headerWidth, label);
-    place(IDC_RESPONSE_BODY_LABEL, bodyX, top - label, width - margin - bodyX, label);
+    place(IDC_RESPONSE_BODY_LABEL, bodyX, top - scale(26), width - margin - bodyX - scale(90), label);
+    place(IDC_RESPONSE_MODE, width - margin - scale(84), top - scale(30), scale(84), scale(100));
     place(IDC_RESPONSE_HEADERS, margin, top, headerWidth, height - top - margin);
     place(IDC_RESPONSE_BODY, bodyX, top, width - margin - bodyX, height - top - margin);
     m_layoutActive = false;
@@ -128,6 +171,12 @@ void CResponseView::FocusResponse(bool last)
 
 BOOL CResponseView::PreTranslateMessage(MSG* message)
 {
+    if (message->message == WM_KEYDOWN)
+    {
+        auto* document = static_cast<CCollectionDoc*>(GetDocument());
+        if (message->wParam == VK_RETURN && GetKeyState(VK_CONTROL) < 0) { document->Send(); return TRUE; }
+        if (message->wParam == VK_ESCAPE && document->CurrentRun().Pending()) { document->Cancel(); return TRUE; }
+    }
     if (message->message == WM_KEYDOWN && message->wParam == VK_TAB && GetKeyState(VK_CONTROL) >= 0)
     {
         const bool backwards = GetKeyState(VK_SHIFT) < 0;
@@ -136,6 +185,11 @@ BOOL CResponseView::PreTranslateMessage(MSG* message)
             auto* frame = static_cast<CCollectionFrame*>(GetParentFrame());
             if (backwards) static_cast<CRequestEditor*>(frame->Editor())->FocusEditor(true);
             else { frame->SetActiveView(frame->Tree()); frame->Tree()->SetFocus(); }
+            return TRUE;
+        }
+        if (message->hwnd == m_body.m_hWnd && backwards)
+        {
+            GetNextDlgTabItem(&m_body, TRUE)->SetFocus();
             return TRUE;
         }
     }

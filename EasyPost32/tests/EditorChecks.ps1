@@ -29,7 +29,7 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     [MdiSmokeNative]::ReplaceText($headers, $expectedHeaders)
     [MdiSmokeNative]::ReplaceText($body, $expectedBody)
     [MdiSmokeNative]::Send($tree, 0x110B, 9, $request2.ToInt64()) | Out-Null # TVM_SELECTITEM / TVGN_CARET
-    Assert-Check ([MdiSmokeNative]::Send($method, 0x147, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::ControlText($url) -eq '' -and [MdiSmokeNative]::ControlText($headers) -eq '' -and [MdiSmokeNative]::ControlText($body) -eq '') 'Second request starts with independent defaults'
+    Assert-Check ([MdiSmokeNative]::Send($method, 0x147, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::ControlText($url) -eq '' -and [MdiSmokeNative]::ControlText($headers) -eq 'Content-Type: application/json' -and [MdiSmokeNative]::ControlText($body) -eq '') 'Second request starts with independent JSON defaults'
     [MdiSmokeNative]::Send($method, 0x14E, 2, 0) | Out-Null # PUT
     [MdiSmokeNative]::Send($form, 0x111, (0x10000 -bor 1000), $method.ToInt64()) | Out-Null
     [MdiSmokeNative]::ReplaceText($url, 'http://127.0.0.1:8080/second')
@@ -65,7 +65,8 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     $responseHeaders = [MdiSmokeNative]::Control($first, 1008)
     $responseBody = [MdiSmokeNative]::Control($first, 1009)
     Assert-Check ([MdiSmokeNative]::GetNextDlgTabItem($form, $url, $false) -eq $send -and [MdiSmokeNative]::GetNextDlgTabItem($form, $tls, $false) -eq $headers) 'Tab order includes Send and TLS before headers'
-    Assert-Check ([MdiSmokeNative]::GetNextDlgTabItem($form, $headers, $false) -eq $body) 'Tab order moves from headers to raw body'
+    $contentType = [MdiSmokeNative]::Control($first, 1010)
+    Assert-Check ([MdiSmokeNative]::GetNextDlgTabItem($form, $headers, $false) -eq $contentType -and [MdiSmokeNative]::GetNextDlgTabItem($form, $contentType, $false) -eq $body) 'Tab order includes content type before raw body when Format is disabled'
 
     [MdiSmokeNative]::MoveWindow($first, 10, 10, 1000, 680, $true) | Out-Null
     $large = [MdiSmokeNative]::Bounds($body)
@@ -80,7 +81,7 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     [MdiSmokeNative]::ShowWindow($Main, 4) | Out-Null
     [MdiSmokeNative]::Send([MdiSmokeNative]::Client($Main), 0x225, $first.ToInt64(), 0) | Out-Null
     [MdiSmokeNative]::Send($form, 0x28, $method.ToInt64(), 1) | Out-Null # WM_NEXTDLGCTL sets focus in the application's thread.
-    foreach ($expected in @($url, $send, $tls, $headers, $body, $responseHeaders, $responseBody, $tree, $method)) {
+    foreach ($expected in @($url, $send, $tls, $headers, $contentType, $body, $responseHeaders, $responseBody, $tree, $method)) {
         $focused = [MdiSmokeNative]::Focus($Main)
         [MdiSmokeNative]::PostMessage($focused, 0x100, [IntPtr]9, [IntPtr]::Zero) | Out-Null
         $deadline = [DateTime]::UtcNow.AddSeconds(3)
@@ -122,7 +123,10 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
 
     [MdiSmokeNative]::Send($tree, 0x110B, 9, $request2.ToInt64()) | Out-Null
     foreach ($character in @(65, 13, 66)) {
-        [MdiSmokeNative]::PostMessage($body, 0x102, [IntPtr]$character, [IntPtr]::Zero) | Out-Null
+        # Scintilla's Enter command is dispatched on WM_KEYDOWN; printable
+        # characters arrive through WM_CHAR, as with the real keyboard loop.
+        $message = if ($character -eq 13) { 0x100 } else { 0x102 }
+        [MdiSmokeNative]::PostMessage($body, $message, [IntPtr]$character, [IntPtr]::Zero) | Out-Null
     }
     $deadline = [DateTime]::UtcNow.AddSeconds(3)
     do {

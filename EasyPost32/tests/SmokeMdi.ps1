@@ -93,13 +93,13 @@ public static class MdiSmokeNative
         try { Marshal.StructureToPtr(value, buffer, false); var bytes = new byte[size]; Marshal.Copy(buffer, bytes, 0, size); return bytes; }
         finally { Marshal.FreeHGlobal(buffer); }
     }
-    static void RemoteMessage(IntPtr window, Func<IntPtr, byte[]> make, Action<IntPtr, IntPtr> action) {
+    static void RemoteMessage(IntPtr window, Func<IntPtr, byte[]> make, Action<IntPtr, IntPtr> action, int capacity = 65536) {
         uint owner; GetWindowThreadProcessId(window, out owner);
         IntPtr process = OpenProcess(0x38, false, owner);
         if (process == IntPtr.Zero) throw new Exception("Cannot access private GUI control memory");
         IntPtr remote = IntPtr.Zero;
         try {
-            remote = VirtualAllocEx(process, IntPtr.Zero, new UIntPtr(65536), 0x3000, 4);
+            remote = VirtualAllocEx(process, IntPtr.Zero, new UIntPtr((uint)capacity), 0x3000, 4);
             if (remote == IntPtr.Zero) throw new Exception("Cannot allocate GUI control message");
             byte[] bytes = make(remote); UIntPtr written;
             if (!WriteProcessMemory(process, remote, bytes, new UIntPtr((uint)bytes.Length), out written) || written.ToUInt64() != (ulong)bytes.Length)
@@ -163,6 +163,18 @@ public static class MdiSmokeNative
         var text = new StringBuilder(512); GetWindowText(window, text, text.Capacity); return text.ToString();
     }
     public static string ControlText(IntPtr window) {
+        if (IsScintilla(window)) {
+            int sourceCount = checked((int)Send(window, 2183, 0, 0).ToInt64());
+            string sourceText = null;
+            RemoteMessage(window, remote => new byte[] { 0 }, (process, remote) => {
+                Send(window, 2182, sourceCount + 1, remote.ToInt64());
+                var bytes = new byte[sourceCount]; UIntPtr read;
+                if (sourceCount > 0 && (!ReadProcessMemory(process, remote, bytes, new UIntPtr((uint)sourceCount), out read) || read.ToUInt64() != (ulong)sourceCount))
+                    throw new Exception("Cannot read source editor");
+                sourceText = Encoding.UTF8.GetString(bytes);
+            }, Math.Max(65536, sourceCount + 1));
+            return sourceText;
+        }
         int count = checked((int)Send(window, 0xE, 0, 0).ToInt64() + 1);
         var text = new StringBuilder(count); IntPtr result;
         if (ReadText(window, 0xD, new IntPtr(count), text, 2, 5000, out result) == IntPtr.Zero)
@@ -170,6 +182,14 @@ public static class MdiSmokeNative
         return text.ToString();
     }
     public static void ReplaceText(IntPtr window, string text) {
+        if (IsScintilla(window)) {
+            var bytes = Encoding.UTF8.GetBytes(text + "\0");
+            RemoteMessage(window, remote => bytes, (process, remote) => {
+                Send(window, 2190, 0, 0); Send(window, 2192, Send(window, 2183, 0, 0).ToInt64(), 0);
+                Send(window, 2194, bytes.Length - 1, remote.ToInt64());
+            }, Math.Max(65536, bytes.Length));
+            return;
+        }
         Send(window, 0xB1, 0, -1); IntPtr result;
         // EM_REPLACESEL takes the real edit path and emits EN_CHANGE for multiline controls.
         if (SendText(window, 0xC2, new IntPtr(1), text, 2, 5000, out result) == IntPtr.Zero)
@@ -182,6 +202,10 @@ public static class MdiSmokeNative
             return true;
         }, IntPtr.Zero);
         return found;
+    }
+    public static bool IsScintilla(IntPtr window) {
+        var name = new StringBuilder(256); GetClassName(window, name, name.Capacity);
+        return name.ToString() == "Scintilla";
     }
     public static IntPtr Tree(IntPtr parent) {
         IntPtr found = IntPtr.Zero;

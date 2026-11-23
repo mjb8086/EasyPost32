@@ -14,3 +14,12 @@ struct RequestDraft
     bool verifyTls = true;
     bool operator==(const RequestDraft&) const = default;
 };
+
+// Only user-created requests get this default. Loading/importing keeps headers.
+inline RequestDraft NewRequestDraft(const std::string& name)
+{
+    RequestDraft draft;
+    draft.name = name;
+    draft.headersText = "Content-Type: application/json";
+    return draft;
+}

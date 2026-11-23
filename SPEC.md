@@ -52,6 +52,8 @@ EasyPost32 is a lightweight alternative to Postman for developers who need to ma
 - **Right pane (bottom):** status, timing, response headers and response body; resizable splitter between request and response.
 - Use native controls initially. A Scintilla editing control is preferred for request/response source views once the basics work, but its integration must not hold up Slice 1.
 - Body editing supports plain text, including editable JSON; JSON syntax colouring and formatting are usability improvements, not a requirement for making an HTTP request.
+- Approved body-editor refinement: use native Scintilla/Lexilla controls with header-selected JSON colouring in request and response bodies. New user-created requests default to `Content-Type: application/json`; imported/reopened requests retain their headers. A request dropdown edits that header, offering JSON and plain text with XML visible but disabled and a custom/absent-header state.
+- Request **Format JSON** is explicit, undoable, uses two-space indentation, and preserves member order, duplicate keys, number/string tokens and variable placeholders. Invalid JSON is left untouched with a position diagnostic. Response **Raw/Pretty** displays a read-only formatted copy without altering captured bytes or metadata. Neither Send nor content-type selection formats automatically.
 
 ### Required request semantics
 

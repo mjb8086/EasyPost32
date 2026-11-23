@@ -71,6 +71,92 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     [MdiSmokeNative]::Send($responseBody, 0x102, 65, 0) | Out-Null
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $jsonBody) 'Response body is read only'
 
+    $contentType = [MdiSmokeNative]::Control($child, 1010)
+    $formatJson = [MdiSmokeNative]::Control($child, 1011)
+    $responseMode = [MdiSmokeNative]::Control($child, 1012)
+    $responseForm = [MdiSmokeNative]::GetParent($responseBody)
+    function Select-BodyType([int]$Index) {
+        [MdiSmokeNative]::Send($contentType, 0x14E, $Index, 0) | Out-Null
+        [MdiSmokeNative]::Send($form, 0x111, (0x10000 -bor 1010), $contentType.ToInt64()) | Out-Null
+    }
+    function Select-ResponseMode([int]$Index) {
+        [MdiSmokeNative]::Send($responseMode, 0x14E, $Index, 0) | Out-Null
+        [MdiSmokeNative]::Send($responseForm, 0x111, (0x10000 -bor 1012), $responseMode.ToInt64()) | Out-Null
+    }
+    Assert-Check ([MdiSmokeNative]::IsScintilla($body) -and [MdiSmokeNative]::IsScintilla($responseBody)) 'Both body panes use native Scintilla controls'
+    Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($responseMode)) 'Response mode follows response headers even when the outgoing request is JSON'
+    $compact = '{"z":1e+9,"a":-0.00,"a":2,"message":"' + $unicode + '","v":[true,null]}'
+    Set-GuiRequest 1 "$HttpBase/json-echo" $compact "Content-Type: application/json`r`nX-Repeat: one`r`nX-Repeat: two"
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::IsWindowEnabled($formatJson)) 'JSON headers select JSON mode and enable Format JSON'
+    [MdiSmokeNative]::Send($body, 4003, 0, -1) | Out-Null # SCI_COLOURISE
+    Assert-Check ([MdiSmokeNative]::Send($body, 2010, 2, 0).ToInt64() -ne [MdiSmokeNative]::Send($body, 2010, 5, 0).ToInt64()) 'JSON property and number have different lexer styles'
+    [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
+    $pretty = [MdiSmokeNative]::ControlText($body)
+    Assert-Check ($pretty.Contains("`n  `"z`": 1e+9,") -and $pretty.Contains('"a": -0.00') -and $pretty.Contains('"a": 2') -and $pretty.Contains($unicode)) 'Request formatting preserves property order, duplicate keys, numeric tokens and Unicode'
+    [MdiSmokeNative]::Send($body, 2176, 0, 0) | Out-Null # SCI_UNDO
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq $compact) 'A single undo restores the complete unformatted request'
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $request2.ToInt64()) | Out-Null
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $request1.ToInt64()) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq $compact) 'Undo updates the saved request draft before selection changes'
+    [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
+    Start-GuiSend
+    Wait-GuiResponse
+    Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $pretty) 'Send transmits the explicitly formatted request exactly'
+    [MdiSmokeNative]::ReplaceText($body, $compact)
+    Start-GuiSend
+    Wait-GuiResponse
+    $rawSummary = [MdiSmokeNative]::ControlText($summary)
+    $rawHeaders = [MdiSmokeNative]::ControlText($responseHeaders)
+    Assert-Check ([MdiSmokeNative]::IsWindowEnabled($responseMode) -and [MdiSmokeNative]::ControlText($responseBody) -ceq $compact) 'JSON suffix response enables Pretty and starts in exact Raw view'
+    Select-ResponseMode 1
+    Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $pretty -and [MdiSmokeNative]::Send($responseBody, 2140, 0, 0).ToInt64() -eq 1) 'Response Pretty view is formatted and read only'
+    Assert-Check ([MdiSmokeNative]::ControlText($summary) -ceq $rawSummary -and [MdiSmokeNative]::ControlText($responseHeaders) -ceq $rawHeaders -and [MdiSmokeNative]::ControlText($body) -ceq $compact) 'Pretty view retains response metadata, headers and request source'
+    if ($Screenshot) {
+        [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
+        [MdiSmokeNative]::MoveWindow($Main, 20, 20, 1200, 900, $true) | Out-Null
+        [MdiSmokeNative]::ShowWindow($Main, 4) | Out-Null
+        [MdiSmokeNative]::Send($client, 0x225, $child.ToInt64(), 0) | Out-Null
+        Add-Type -AssemblyName System.Drawing
+        [MdiSmokeNative]::UpdateWindow($Main) | Out-Null
+        $rect = [MdiSmokeNative]::Bounds($Main)
+        $bitmap = New-Object System.Drawing.Bitmap ($rect.Right - $rect.Left), ($rect.Bottom - $rect.Top)
+        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        $dc = $graphics.GetHdc()
+        try { if (-not [MdiSmokeNative]::PrintWindow($Main, $dc, 2)) { throw 'JSON editor capture failed' } }
+        finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
+        $jsonScreenshot = Join-Path ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Screenshot))) ([IO.Path]::GetFileNameWithoutExtension($Screenshot) + '-pretty.png')
+        try { $bitmap.Save($jsonScreenshot, [Drawing.Imaging.ImageFormat]::Png) }
+        finally { $bitmap.Dispose() }
+        [MdiSmokeNative]::ReplaceText($body, $compact)
+    }
+    Select-ResponseMode 0
+    Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $compact) 'Returning to Raw restores the original received bytes'
+    Set-GuiRequest 1 "$HttpBase/json-echo" '{"private": }' 'Content-Type: application/json'
+    Start-GuiSend
+    Wait-GuiResponse
+    Select-ResponseMode 1
+    Assert-Check ([MdiSmokeNative]::ControlText($summary).Contains('Pretty unavailable:') -and [MdiSmokeNative]::ControlText($summary).Contains('column')) 'Malformed JSON response gives an inline formatting diagnostic'
+    Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq '{"private": }' -and [MdiSmokeNative]::Send($responseMode, 0x147, 0, 0).ToInt64() -eq 0) 'Malformed JSON response stays unchanged in Raw view'
+    $template = '{"n":{{count}},"s":"{{token}}"}'
+    [MdiSmokeNative]::ReplaceText($body, $template)
+    [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($body).Contains('"n": {{count}}') -and [MdiSmokeNative]::ControlText($body).Contains('"s": "{{token}}"')) 'Formatting keeps unresolved request variables without resolving secrets'
+    [MdiSmokeNative]::ReplaceText($body, '{"private": }')
+    [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq '{"private": }' -and [MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($child, 1104)).Contains('column')) 'Invalid JSON remains untouched and reports its position'
+    [MdiSmokeNative]::ReplaceText($headers, "cOnTeNt-TyPe: Application/JSON; charset=utf-8`r`nX-A: one`r`nX-A: two")
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 0) 'Manual header changes synchronise the content-type selector'
+    Select-BodyType 1
+    Assert-Check ([MdiSmokeNative]::ControlText($headers) -ceq "Content-Type: text/plain`r`nX-A: one`r`nX-A: two" -and -not [MdiSmokeNative]::IsWindowEnabled($formatJson)) 'Plain text selection updates only Content-Type and disables JSON formatting'
+    [MdiSmokeNative]::Send($body, 4003, 0, -1) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Send($body, 2010, 2, 0).ToInt64() -eq 0) 'Plain text mode removes JSON token styling'
+    Select-BodyType 3
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 1 -and [MdiSmokeNative]::ControlText($headers).StartsWith('Content-Type: text/plain')) 'Disabled XML choice cannot change the request'
+    [MdiSmokeNative]::ReplaceText($headers, 'Content-Type: application/xml')
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::ControlText($headers) -ceq 'Content-Type: application/xml') 'Custom and existing XML headers remain editable without being replaced'
+    [MdiSmokeNative]::ReplaceText($headers, '')
+    Assert-Check ([MdiSmokeNative]::Send($contentType, 0x147, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::ControlText($headers) -ceq '') 'Existing requests can retain an absent Content-Type'
+
     foreach ($code in @(400, 500)) {
         Set-GuiRequest 0 "$HttpBase/status/$code"
         Start-GuiSend
@@ -145,6 +231,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Transport error (cancelled)') -and -not [MdiSmokeNative]::IsWindowEnabled($cancel)) 'Cancel interrupts a pending transfer and returns the editor to a usable state'
     Start-GuiSend
+    Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Sending')) 'A cancelled request can be sent again before testing Escape'
     [MdiSmokeNative]::PostMessage($body, 0x100, [IntPtr]0x1B, [IntPtr]::Zero) | Out-Null
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Transport error (cancelled)')) 'Escape cancels through the application keyboard accelerator'

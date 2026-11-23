@@ -5,6 +5,7 @@
 #include "CollectionTests.h"
 #include "../../Core/Collection.h"
 #include "../../Core/Storage.h"
+#include "../../Core/BodyText.h"
 #include "../../RequestComposer.h"
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -51,6 +52,70 @@ Collection Sample()
 }
 void RunCollectionTests(const std::string& base, const std::function<void(const char*, std::function<void()>)>& test)
 {
+    test("JSON formatting changes whitespace only and preserves duplicate keys and number tokens", []
+    {
+        const std::string source = R"({"z":1e+9999,"a":-0.000,"a":123456789012345678901234567890,"s":"\u0061\/","v":[true,false,null,{},[]]})";
+        const auto pretty = FormatJson(source);
+        Require(pretty == "{\n  \"z\": 1e+9999,\n  \"a\": -0.000,\n  \"a\": 123456789012345678901234567890,\n  \"s\": \"\\u0061\\/\",\n  \"v\": [\n    true,\n    false,\n    null,\n    {},\n    []\n  ]\n}", "Formatter changed JSON tokens");
+        Require(FormatJson(pretty) == pretty, "Formatting was not idempotent");
+        Require(FormatJson(" {\r\n\"a\":1} ") == "{\r\n  \"a\": 1\r\n}", "CRLF style lost");
+        Require(FormatJson(" \"caf\xc3\xa9\" ") == "\"caf\xc3\xa9\"", "UTF-8 changed");
+    });
+    test("JSON templates retain opaque variables and never require secret values", []
+    {
+        const std::string source = R"({"n":{{count}},"secret":"{{token}}","a":[{{value}},null]})";
+        const auto pretty = FormatJson(source, true);
+        Require(pretty.find("\"n\": {{count}}") != pretty.npos && pretty.find("\"secret\": \"{{token}}\"") != pretty.npos,
+            "Template placeholder changed");
+        Require(FormatJson(pretty, true) == pretty, "Template formatting not idempotent");
+        Reject([&] { FormatJson(source); }); // Responses must be actual JSON.
+        Reject([] { FormatJson("{{invalid name}}", true); });
+    });
+    test("Invalid JSON formatting fails safely without quoting body content", []
+    {
+        for (const std::string source : { "", "{", "[1,]", "{\"a\":}", "01", "-", "1.", "1e+", "true false", "{a:1}",
+            "{\"a\":1,}", "[1 2]", "/* comment */{}", "\"\\uD800\"", "\"\\xFF\"", "\"line\nline\"" })
+            Reject([&] { FormatJson(source); });
+        const std::string secret = "{\n\"SYNTHETIC_SECRET\": }";
+        try { FormatJson(secret); throw std::logic_error("Invalid JSON accepted"); }
+        catch (const std::runtime_error& error)
+        {
+            const std::string message = error.what();
+            Require(message.find("line 2") != message.npos && message.find("column") != message.npos &&
+                message.find("SYNTHETIC_SECRET") == message.npos, "Unsafe or missing position diagnostic");
+        }
+        Reject([] { FormatJson(std::string(130, '[') + "0" + std::string(130, ']')); });
+        Reject([] { FormatJson(std::string(32 * 1024 * 1024 + 1, ' ')); });
+    });
+    test("Content types follow case-insensitive headers and JSON suffixes without guessing bodies", []
+    {
+        Require(RequestBodyType("") == BodyType::None && RequestBodyType("X-Type: application/json") == BodyType::None, "Absent type inferred");
+        Require(RequestBodyType("cOnTeNt-TyPe: Application/JSON; charset=utf-8\r\nX-A: b") == BodyType::Json, "JSON parameters not recognised");
+        Require(IsJsonMediaType("application/problem+json") && IsJsonMediaType("application/vnd.api+json; charset=UTF-8") &&
+            !IsJsonMediaType("application/jsonp") && !IsJsonMediaType("+json"), "JSON suffix handling incorrect");
+        Require(RequestBodyType("Content-Type: text/plain; charset=utf-8") == BodyType::Plain, "Plain text not recognised");
+        Require(RequestBodyType("Content-Type: {{type}}") == BodyType::Custom &&
+            RequestBodyType("Content-Type: application/xml") == BodyType::Custom &&
+            RequestBodyType("Content-Type: application/json\nContent-Type: text/plain") == BodyType::Custom, "Custom/conflicting headers overwritten");
+    });
+    test("Content type selection retains arbitrary header source and consolidates duplicates", []
+    {
+        Require(WithContentType("X-A: one\nContent-Type: text/plain; charset=utf-8\nX-A: two\nunfinished", "application/json") ==
+            "X-A: one\nContent-Type: application/json\nX-A: two\nunfinished", "Other header source changed");
+        Require(WithContentType("Content-Type: a\r\nX-A: b\r\ncontent-type: c", "text/plain") ==
+            "Content-Type: text/plain\r\nX-A: b\r\n", "Duplicate type not consolidated");
+        Require(WithContentType("", "application/json") == "Content-Type: application/json" &&
+            WithContentType("X-A: b", "text/plain") == "X-A: b\r\nContent-Type: text/plain", "Header insertion incorrect");
+    });
+    test("Only newly created requests default to JSON and old native/imported headers stay unchanged", []
+    {
+        Require(NewCollection("Defaults").items.front().request->headersText == "Content-Type: application/json" &&
+            NewRequestDraft("New request").headersText == "Content-Type: application/json", "New request type missing");
+        auto collection = NewCollection("Old collection");
+        collection.items.front().request->headersText.clear();
+        Require(DecodeCollection(EncodeCollection(collection)) == collection, "Loading added default headers");
+        Require(RequestDraft{}.headersText.empty(), "Neutral draft acquired defaults");
+    });
     test("Request moves reorder siblings in both directions and leave no-ops unchanged", []
     {
         auto collection = NewCollection("Reorder");
