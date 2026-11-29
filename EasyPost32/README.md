@@ -48,6 +48,9 @@ repair syntax. It is limited to 32 MiB input/output and 128 nesting levels.
 Send always uses the current editor text without automatic formatting.
 
 The response selector starts in **Raw** and offers **Pretty** for JSON responses.
+Each collection window remembers your choice across request selections and sends
+until that window is closed. Non-JSON or invalid JSON responses use Raw without
+clearing a Pretty preference for the next valid JSON response.
 Pretty is a read-only formatted copy; Raw restores the exact captured text.
 Headers, transfer sizes, history snapshots and the original body are unchanged.
 Invalid JSON cannot be prettified and remains available in Raw, with the error

@@ -18,7 +18,7 @@ protected:
     DECLARE_MESSAGE_MAP()
 private:
     void LayoutResponse();
-    void DisplayBody();
+    void DisplayBody(bool reportFormatError = false);
     CEdit m_headers;
     CBodyEditor m_body;
     CComboBox m_mode;
@@ -26,6 +26,7 @@ private:
     std::string m_summaryText;
     easypost::BodyType m_bodyType = easypost::BodyType::Plain;
     bool m_prettyReady = false;
+    bool m_preferPretty = false;
     CFont m_sourceFont;
     std::shared_ptr<easypost::HttpJob> m_displayedJob;
     std::string m_displayedError;

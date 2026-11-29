@@ -105,31 +105,34 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
     m_summaryText = std::move(summary);
     m_headers.SetWindowText(FromUtf8(headers));
     m_rawBody = std::move(body);
-    m_mode.SetCurSel(0);
     m_mode.EnableWindow(m_bodyType == easypost::BodyType::Json);
     DisplayBody();
 }
 
-void CResponseView::DisplayBody()
+void CResponseView::DisplayBody(bool reportFormatError)
 {
-    SetDlgItemText(IDC_RESPONSE_SUMMARY, FromUtf8(m_summaryText));
-    m_body.SetText(m_mode.GetCurSel() == 1 && m_prettyReady ? m_prettyBody : m_rawBody);
-    m_body.SetBodyType(m_bodyType);
-}
-void CResponseView::OnModeChanged()
-{
-    if (m_bodyType != easypost::BodyType::Json) { m_mode.SetCurSel(0); DisplayBody(); return; }
-    if (m_mode.GetCurSel() == 1 && !m_prettyReady)
+    // A temporary Raw fallback must not overwrite the user's formatting choice.
+    bool pretty = m_preferPretty && m_bodyType == easypost::BodyType::Json;
+    if (pretty && !m_prettyReady)
     {
         try { m_prettyBody = easypost::FormatJson(m_rawBody); m_prettyReady = true; }
         catch (const std::exception& error)
         {
-            m_mode.SetCurSel(0);
-            static_cast<CCollectionDoc*>(GetDocument())->SetStatusNotice(std::string("Pretty unavailable: ") + error.what());
-            return;
+            pretty = false;
+            auto* document = static_cast<CCollectionDoc*>(GetDocument());
+            if (reportFormatError || document->CurrentRun().statusNotice.empty())
+                document->SetStatusNotice(std::string("Pretty unavailable: ") + error.what());
         }
     }
-    DisplayBody();
+    m_mode.SetCurSel(pretty ? 1 : 0);
+    SetDlgItemText(IDC_RESPONSE_SUMMARY, FromUtf8(m_summaryText));
+    m_body.SetText(pretty ? m_prettyBody : m_rawBody);
+    m_body.SetBodyType(m_bodyType);
+}
+void CResponseView::OnModeChanged()
+{
+    if (m_bodyType == easypost::BodyType::Json) m_preferPretty = m_mode.GetCurSel() == 1;
+    DisplayBody(true);
 }
 
 void CResponseView::OnSize(UINT type, int width, int height)
