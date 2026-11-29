@@ -1,570 +1,570 @@
 {
-  "format": "EasyPost32.collection",
-  "version": 1,
-  "id": "comprehensive-local-api",
-  "name": "JSON and XML test API",
   "description": "39 independent synthetic loopback requests: 34 JSON and five XML. Start the FastAPI fixture on 127.0.0.1:8080; see docs/TestingGuide.md. Requests may be sent in any order. Mutation verbs are stateless previews.",
-  "variables": [
-    {
-      "name": "baseUrl",
-      "value": "http://127.0.0.1:8080",
-      "secret": false
-    },
-    {
-      "name": "message",
-      "value": "synthetic nested sample",
-      "secret": false
-    }
-  ],
+  "format": "EasyPost32.collection",
+  "id": "comprehensive-local-api",
   "items": [
     {
       "id": "sample-json",
-      "name": "JSON",
-      "type": "folder",
       "items": [
         {
           "id": "sample-methods",
-          "name": "HTTP methods",
-          "type": "folder",
           "items": [
             {
+              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "id": "sample-method-get",
               "name": "GET JSON (200)",
-              "type": "request",
-              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect HTTP 201. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "id": "sample-method-post",
               "name": "POST JSON (201)",
-              "type": "request",
-              "description": "Expect HTTP 201. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "request": {
-                "method": "POST",
-                "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
+                "method": "POST",
+                "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two&tag[1]=xxxx",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "id": "sample-method-put",
               "name": "PUT JSON (200)",
-              "type": "request",
-              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "request": {
+                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "PUT",
                 "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "id": "sample-method-patch",
               "name": "PATCH JSON (200)",
-              "type": "request",
-              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "request": {
+                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "PATCH",
                 "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "id": "sample-method-delete",
               "name": "DELETE JSON (200)",
-              "type": "request",
-              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON response includes nested samples, repeated query values and the submitted value.",
               "request": {
+                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "DELETE",
                 "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON headers and Content-Length but no response body.",
               "id": "sample-method-head",
               "name": "HEAD JSON (200)",
-              "type": "request",
-              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON headers and Content-Length but no response body.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "HEAD",
                 "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON method list and Allow header.",
               "id": "sample-method-options",
               "name": "OPTIONS JSON (200)",
-              "type": "request",
-              "description": "Expect HTTP 200. Stateless method preview; no persistent changes. JSON method list and Allow header.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "OPTIONS",
                 "url": "{{baseUrl}}/samples/json/methods?tag=one&tag=two",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             }
-          ]
+          ],
+          "name": "HTTP methods",
+          "type": "folder"
         },
         {
           "id": "sample-roots",
-          "name": "JSON root types",
-          "type": "folder",
           "items": [
             {
+              "description": "Expect a valid JSON object at the root. Compare Raw and Pretty without changing received bytes.",
               "id": "sample-root-object",
               "name": "Top-level object (200)",
-              "type": "request",
-              "description": "Expect a valid JSON object at the root. Compare Raw and Pretty without changing received bytes.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/roots/object",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect a valid JSON array at the root. Compare Raw and Pretty without changing received bytes.",
               "id": "sample-root-array",
               "name": "Top-level array (200)",
-              "type": "request",
-              "description": "Expect a valid JSON array at the root. Compare Raw and Pretty without changing received bytes.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/roots/array",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect a valid JSON string at the root. Compare Raw and Pretty without changing received bytes.",
               "id": "sample-root-string",
               "name": "Top-level string (200)",
-              "type": "request",
-              "description": "Expect a valid JSON string at the root. Compare Raw and Pretty without changing received bytes.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/roots/string",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect a valid JSON number at the root. Compare Raw and Pretty without changing received bytes.",
               "id": "sample-root-number",
               "name": "Top-level number (200)",
-              "type": "request",
-              "description": "Expect a valid JSON number at the root. Compare Raw and Pretty without changing received bytes.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/roots/number",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect a valid JSON boolean at the root. Compare Raw and Pretty without changing received bytes.",
               "id": "sample-root-boolean",
               "name": "Top-level boolean (200)",
-              "type": "request",
-              "description": "Expect a valid JSON boolean at the root. Compare Raw and Pretty without changing received bytes.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/roots/boolean",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Expect a valid JSON null at the root. Compare Raw and Pretty without changing received bytes.",
               "id": "sample-root-null",
               "name": "Top-level null (200)",
-              "type": "request",
-              "description": "Expect a valid JSON null at the root. Compare Raw and Pretty without changing received bytes.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/roots/null",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             }
-          ]
+          ],
+          "name": "JSON root types",
+          "type": "folder"
         },
         {
           "id": "sample-responses",
-          "name": "Body and editor cases",
-          "type": "folder",
           "items": [
             {
+              "description": "Objects inside objects and arrays, mixed arrays, empty values, null, both booleans, numbers, Unicode and escaped strings.",
               "id": "sample-types",
               "name": "Nested JSON: all types (200)",
-              "type": "request",
-              "description": "Objects inside objects and arrays, mixed arrays, empty values, null, both booleans, numbers, Unicode and escaped strings.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/types",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Exercise scrolling and Pretty with 25 nested objects. Count is bounded to 0..1000.",
               "id": "sample-large",
               "name": "Large nested JSON: 25 objects (200)",
-              "type": "request",
-              "description": "Exercise scrolling and Pretty with 25 nested objects. Count is bounded to 0..1000.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/large/25",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Observe Sending then Done, edit another request, or press Cancel. Delay is bounded to 0..3000 ms.",
               "id": "sample-delay",
               "name": "Slow JSON: 2 seconds (200)",
-              "type": "request",
-              "description": "Observe Sending then Done, edit another request, or press Cancel. Delay is bounded to 0..3000 ms.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/delay/2000",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Pretty must preserve duplicate a keys, member order, 1e+9, -0.00, a huge integer and original escape spellings.",
               "id": "sample-tokens",
               "name": "Duplicate keys and numeric tokens (200)",
-              "type": "request",
-              "description": "Pretty must preserve duplicate a keys, member order, 1e+9, -0.00, a huge integer and original escape spellings.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/tokens",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Intentional invalid JSON: Pretty must report a status-bar error and leave Raw unchanged.",
               "id": "sample-malformed-response",
               "name": "Malformed JSON response (200)",
-              "type": "request",
-              "description": "Intentional invalid JSON: Pretty must report a status-bar error and leave Raw unchanged.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/malformed",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Echo bytes exactly, including whitespace, Unicode and final newlines. Response uses application/problem+json to exercise +json detection.",
               "id": "sample-raw-echo",
               "name": "Exact raw JSON echo (200)",
-              "type": "request",
-              "description": "Echo bytes exactly, including whitespace, Unicode and final newlines. Response uses application/problem+json to exercise +json detection.",
               "request": {
+                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "POST",
                 "url": "{{baseUrl}}/json-echo",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "{\r\n  \"request\": {\r\n    \"message\": \"{{message}}\",\r\n    \"payload\": {\r\n      \"collection\": {\r\n        \"name\": \"Synthetic café / 日本 / 🚀\",\r\n        \"description\": \"A quoted \\\"string\\\", a backslash \\\\, a tab\\tand a newline\\n.\",\r\n        \"active\": true,\r\n        \"archived\": false,\r\n        \"optional\": null,\r\n        \"numbers\": {\r\n          \"zero\": 0,\r\n          \"integer\": 42,\r\n          \"negative\": -17,\r\n          \"decimal\": 3.14159,\r\n          \"small\": 1.25e-08,\r\n          \"large\": 6.022e+23\r\n        },\r\n        \"empty\": {\r\n          \"string\": \"\",\r\n          \"object\": {},\r\n          \"array\": []\r\n        },\r\n        \"items\": [\r\n          {\r\n            \"id\": \"alpha\",\r\n            \"details\": {\r\n              \"tags\": [\r\n                \"one\",\r\n                \"two\"\r\n              ],\r\n              \"measurements\": [\r\n                {\r\n                  \"value\": 12.5,\r\n                  \"valid\": true\r\n                },\r\n                {\r\n                  \"value\": null,\r\n                  \"valid\": false\r\n                }\r\n              ]\r\n            }\r\n          },\r\n          {\r\n            \"id\": \"beta\",\r\n            \"details\": {\r\n              \"matrix\": [\r\n                [\r\n                  1,\r\n                  2\r\n                ],\r\n                [\r\n                  3,\r\n                  4\r\n                ]\r\n              ],\r\n              \"children\": [\r\n                {\r\n                  \"settings\": {\r\n                    \"enabled\": true,\r\n                    \"limits\": [\r\n                      0,\r\n                      10,\r\n                      null\r\n                    ]\r\n                  }\r\n                }\r\n              ]\r\n            }\r\n          }\r\n        ],\r\n        \"mixed\": [\r\n          \"text\",\r\n          7,\r\n          -2.5,\r\n          true,\r\n          false,\r\n          null,\r\n          {\r\n            \"nested\": [\r\n              [],\r\n              {},\r\n              [\r\n                \"end\"\r\n              ]\r\n            ]\r\n          }\r\n        ]\r\n      }\r\n    }\r\n  }\r\n}\r\n",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Send rejects malformed JSON with a safe application/problem+json response; Format JSON reports a position and leaves the body unchanged.",
               "id": "sample-invalid-input",
               "name": "Malformed JSON request (400)",
-              "type": "request",
-              "description": "Send rejects malformed JSON with a safe application/problem+json response; Format JSON reports a position and leaves the body unchanged.",
               "request": {
+                "body": "{\r\n  \"request\": {\r\n    \"values\": [true,null,]\r\n  }\r\n}\r\n",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "POST",
                 "url": "{{baseUrl}}/samples/json/methods",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "{\r\n  \"request\": {\r\n    \"values\": [true,null,]\r\n  }\r\n}\r\n",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "A valid JSON body sent as text/plain gets a JSON HTTP 415 response; the editor follows the outgoing header.",
               "id": "sample-wrong-type",
               "name": "Wrong request Content-Type (415)",
-              "type": "request",
-              "description": "A valid JSON body sent as text/plain gets a JSON HTTP 415 response; the editor follows the outgoing header.",
               "request": {
+                "body": "{\r\n  \"request\": {\r\n    \"values\": [true,false,null,42,\"text\"]\r\n  }\r\n}\r\n",
+                "headersText": "Accept: application/json\r\nContent-Type: text/plain",
                 "method": "POST",
                 "url": "{{baseUrl}}/samples/json/methods",
-                "headersText": "Accept: application/json\r\nContent-Type: text/plain",
-                "body": "{\r\n  \"request\": {\r\n    \"values\": [true,false,null,42,\"text\"]\r\n  }\r\n}\r\n",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             }
-          ]
+          ],
+          "name": "Body and editor cases",
+          "type": "folder"
         },
         {
           "id": "sample-statuses",
-          "name": "HTTP statuses",
-          "type": "folder",
           "items": [
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-200",
               "name": "HTTP 200 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/200",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-201",
               "name": "HTTP 201 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/201",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-202",
               "name": "HTTP 202 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/202",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-400",
               "name": "HTTP 400 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/400",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-401",
               "name": "HTTP 401 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/401",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-403",
               "name": "HTTP 403 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/403",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-404",
               "name": "HTTP 404 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/404",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-409",
               "name": "HTTP 409 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/409",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-422",
               "name": "HTTP 422 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/422",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-429",
               "name": "HTTP 429 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/429",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-500",
               "name": "HTTP 500 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/500",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "id": "sample-status-503",
               "name": "HTTP 503 JSON",
-              "type": "request",
-              "description": "Synthetic status response; errors retain their JSON bodies. 401 advertises a synthetic Bearer realm; 429/503 have Retry-After: 1.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json\r\nContent-Type: application/json",
                 "method": "GET",
                 "url": "{{baseUrl}}/samples/json/status/503",
-                "headersText": "Accept: application/json\r\nContent-Type: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             },
             {
+              "description": "HTTP 204 intentionally has no response body or Content-Type. There is nothing to Pretty.",
               "id": "sample-no-content",
               "name": "DELETE no content (204)",
-              "type": "request",
-              "description": "HTTP 204 intentionally has no response body or Content-Type. There is nothing to Pretty.",
               "request": {
+                "body": "",
+                "headersText": "Accept: application/json",
                 "method": "DELETE",
                 "url": "{{baseUrl}}/samples/json/no-content",
-                "headersText": "Accept: application/json",
-                "body": "",
                 "verifyTls": true
-              }
+              },
+              "type": "request"
             }
-          ]
+          ],
+          "name": "HTTP statuses",
+          "type": "folder"
         }
-      ]
+      ],
+      "name": "JSON",
+      "type": "folder"
     },
     {
       "id": "sample-xml",
-      "name": "XML (five examples)",
-      "type": "folder",
       "items": [
         {
+          "description": "Application/xml: declaration, nested tags, attributes, namespace, comment, CDATA, entities, self-closing tag and Unicode. Also supports HEAD.",
           "id": "sample-xml-catalog",
           "name": "XML catalogue (200)",
-          "type": "request",
-          "description": "Application/xml: declaration, nested tags, attributes, namespace, comment, CDATA, entities, self-closing tag and Unicode. Also supports HEAD.",
           "request": {
+            "body": "",
+            "headersText": "Accept: application/xml",
             "method": "GET",
             "url": "{{baseUrl}}/samples/xml/catalog",
-            "headersText": "Accept: application/xml",
-            "body": "",
             "verifyTls": true
-          }
+          },
+          "type": "request"
         },
         {
+          "description": "Application/soap+xml response checks XML suffix detection and namespaced tags; no external resources are fetched.",
           "id": "sample-xml-namespaces",
           "name": "XML namespace envelope (200)",
-          "type": "request",
-          "description": "Application/soap+xml response checks XML suffix detection and namespaced tags; no external resources are fetched.",
           "request": {
+            "body": "",
+            "headersText": "Accept: application/soap+xml",
             "method": "GET",
             "url": "{{baseUrl}}/samples/xml/namespaces",
-            "headersText": "Accept: application/soap+xml",
-            "body": "",
             "verifyTls": true
-          }
+          },
+          "type": "request"
         },
         {
+          "description": "Raw XML echo with whitespace and Unicode preserved. Also accepts PUT/PATCH. The server does not parse XML or resolve entities.",
           "id": "sample-xml-echo",
           "name": "Exact raw XML echo (200)",
-          "type": "request",
-          "description": "Raw XML echo with whitespace and Unicode preserved. Also accepts PUT/PATCH. The server does not parse XML or resolve entities.",
           "request": {
+            "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<catalog xmlns=\"urn:easypost32:sample\" revision=\"1\">\n  <!-- Synthetic XML for colourising; no external resources. -->\n  <item id=\"alpha\" enabled=\"true\"><name>café / 日本 / 🚀</name>\n    <price currency=\"GBP\">12.50</price><tags><tag>one</tag><tag>two</tag></tags>\n    <note>Escaped &amp; &lt; &gt; &quot; &apos;</note><optional />\n    <source><![CDATA[if (a < b && b > 0) { return \"sample\"; }]]></source>\n  </item>\n</catalog>\n\r\n  ",
+            "headersText": "Accept: application/soap+xml\r\nContent-Type: application/xml",
             "method": "POST",
             "url": "{{baseUrl}}/xml-echo",
-            "headersText": "Accept: application/soap+xml\r\nContent-Type: application/xml",
-            "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<catalog xmlns=\"urn:easypost32:sample\" revision=\"1\">\n  <!-- Synthetic XML for colourising; no external resources. -->\n  <item id=\"alpha\" enabled=\"true\"><name>café / 日本 / 🚀</name>\n    <price currency=\"GBP\">12.50</price><tags><tag>one</tag><tag>two</tag></tags>\n    <note>Escaped &amp; &lt; &gt; &quot; &apos;</note><optional />\n    <source><![CDATA[if (a < b && b > 0) { return \"sample\"; }]]></source>\n  </item>\n</catalog>\n\r\n  ",
             "verifyTls": true
-          }
+          },
+          "type": "request"
         },
         {
+          "description": "A real HTTP 404 with text/xml body; this route also supports 400 and 500.",
           "id": "sample-xml-error",
           "name": "XML error response (404)",
-          "type": "request",
-          "description": "A real HTTP 404 with text/xml body; this route also supports 400 and 500.",
           "request": {
+            "body": "",
+            "headersText": "Accept: text/xml",
             "method": "GET",
             "url": "{{baseUrl}}/samples/xml/status/404",
-            "headersText": "Accept: text/xml",
-            "body": "",
             "verifyTls": true
-          }
+          },
+          "type": "request"
         },
         {
+          "description": "Intentionally mismatched tags. XML is colourised only; XML validation/formatting is not implemented.",
           "id": "sample-xml-malformed",
           "name": "Malformed XML for colouring (200)",
-          "type": "request",
-          "description": "Intentionally mismatched tags. XML is colourised only; XML validation/formatting is not implemented.",
           "request": {
+            "body": "",
+            "headersText": "Accept: application/xml",
             "method": "GET",
             "url": "{{baseUrl}}/samples/xml/malformed",
-            "headersText": "Accept: application/xml",
-            "body": "",
             "verifyTls": true
-          }
+          },
+          "type": "request"
         }
-      ]
+      ],
+      "name": "XML (five examples)",
+      "type": "folder"
     }
-  ]
+  ],
+  "name": "JSON and XML test API",
+  "variables": [
+    {
+      "name": "baseUrl",
+      "secret": false,
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "name": "message",
+      "secret": false,
+      "value": "synthetic nested sample"
+    }
+  ],
+  "version": 1
 }
