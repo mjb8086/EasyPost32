@@ -63,10 +63,15 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
         $expectedMethod = @('GET', 'POST', 'PUT', 'PATCH', 'DELETE')[$methodIndex]
         $raw = if ($methodIndex -eq 0) { '' } else { $jsonBody }
         Set-GuiRequest $methodIndex "$HttpBase/inspect?literal=%2F+a&repeat=1&repeat=2" $raw "Content-Type: application/json`r`nX-Repeat: one`r`nX-Repeat: two"
-        Start-GuiSend
+        if ($methodIndex -le 1) {
+            [MdiSmokeNative]::Send($form, 0x28, $url.ToInt64(), 1) | Out-Null # WM_NEXTDLGCTL
+            [MdiSmokeNative]::PostMessage($url, 0x100, [IntPtr]13, [IntPtr]::Zero) | Out-Null # WM_KEYDOWN / Enter
+            [MdiSmokeNative]::PostMessage($url, 0x101, [IntPtr]13, [IntPtr]::Zero) | Out-Null # WM_KEYUP
+        } else { Start-GuiSend }
         Wait-GuiResponse
         $result = [MdiSmokeNative]::ControlText($responseBody) | ConvertFrom-Json
-        Assert-Check ($result.method -ceq $expectedMethod -and $result.query -ceq 'literal=%2F+a&repeat=1&repeat=2' -and $result.body_hex -ceq (Get-GuiHex $raw)) "GUI $expectedMethod sends exact method, query and raw UTF-8 body bytes"
+        $trigger = if ($methodIndex -le 1) { 'Enter in URL' } else { 'Send button' }
+        Assert-Check ($result.method -ceq $expectedMethod -and $result.query -ceq 'literal=%2F+a&repeat=1&repeat=2' -and $result.body_hex -ceq (Get-GuiHex $raw)) "GUI $expectedMethod via $trigger sends exact method, query and raw UTF-8 body bytes"
         $repeated = @($result.headers | Where-Object { $_[0] -eq 'x-repeat' } | ForEach-Object { $_[1] })
         Assert-Check (($repeated -join ',') -ceq 'one,two' -and [MdiSmokeNative]::ControlText($responseHeaders).Contains("x-reply: one`r`nx-reply: two")) 'Repeated request and response headers remain ordered'
         Assert-Check ([MdiSmokeNative]::ControlText($summary) -match '^HTTP 200' -and [MdiSmokeNative]::ControlText($summary) -match '\d+ ms \| received \d+ bytes \| sent \d+ bytes') 'HTTP status, elapsed time and transfer sizes are displayed'
@@ -167,11 +172,19 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Assert-Check ([MdiSmokeNative]::ControlText($statusBar) -ceq $formatError -and -not $formatError.Contains('private')) 'JSON diagnostic survives idle updates without exposing body content'
     Save-BodyScreenshot '-json-error'
     # Native menu help temporarily takes the status pane, then restores the diagnostic.
-    $menu = [MdiSmokeNative]::GetMenu($Main)
-    [MdiSmokeNative]::Send($Main, 0x11F, 0xE103, $menu.ToInt64()) | Out-Null # WM_MENUSELECT / File Save
+    [MdiSmokeNative]::PostMessage($Main, 0x112, [IntPtr]0xF100, [IntPtr]0x66) | Out-Null # WM_SYSCOMMAND / SC_KEYMENU / File
+    Wait-GuiStatus 'Create an empty collection'
+    foreach ($step in 1..2) {
+        [MdiSmokeNative]::PostMessage($Main, 0x100, [IntPtr]0x28, [IntPtr]::Zero) | Out-Null # Down to Open, then Save.
+        [MdiSmokeNative]::PostMessage($Main, 0x101, [IntPtr]0x28, [IntPtr]::Zero) | Out-Null
+    }
     Wait-GuiStatus 'Save this collection locally'
     Assert-Check ($true) 'Native menu help still uses the status bar'
-    [MdiSmokeNative]::Send($Main, 0x11F, 0xFFFF0000, 0) | Out-Null # Menu closed.
+    foreach ($step in 1..2) {
+        [MdiSmokeNative]::PostMessage($Main, 0x100, [IntPtr]0x1B, [IntPtr]::Zero) | Out-Null # Escape closes popup and menu bar.
+        [MdiSmokeNative]::PostMessage($Main, 0x101, [IntPtr]0x1B, [IntPtr]::Zero) | Out-Null
+    }
+    Wait-GuiStatus $formatError
     Assert-Check ([MdiSmokeNative]::ControlText($statusBar) -ceq $formatError) 'Leaving menu help restores the JSON diagnostic'
     [MdiSmokeNative]::Send($tree, 0x110B, 9, $request2.ToInt64()) | Out-Null
     Wait-GuiStatus 'Ready'
@@ -332,13 +345,15 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     $before = [MdiSmokeNative]::Bounds($form)
     $splitBounds = [MdiSmokeNative]::Bounds($rightSplitter)
     $point = (($before.Bottom - $splitBounds.Top + 2) -shl 16) -bor 80
-    $moved = (($before.Bottom - $splitBounds.Top + 82) -shl 16) -bor 80
+    # Enlarge the response before checking visible controls; smaller panes
+    # intentionally scroll their minimum-size content.
+    $moved = (($before.Bottom - $splitBounds.Top - 78) -shl 16) -bor 80
     [MdiSmokeNative]::PostMessage($rightSplitter, 0x201, [IntPtr]1, [IntPtr]$point) | Out-Null
     [MdiSmokeNative]::PostMessage($rightSplitter, 0x200, [IntPtr]1, [IntPtr]$moved) | Out-Null
     [MdiSmokeNative]::PostMessage($rightSplitter, 0x202, [IntPtr]::Zero, [IntPtr]$moved) | Out-Null
     Start-Sleep -Milliseconds 200
     $after = [MdiSmokeNative]::Bounds($form)
-    Assert-Check ($after.Bottom -gt $before.Bottom) 'Dragging the request/response splitter resizes the native panes'
+    Assert-Check ($after.Bottom -lt $before.Bottom) 'Dragging the request/response splitter resizes the native panes'
     # Exercise Send through the active collection's Request menu command.
     Set-GuiRequest 0 "$HttpBase/inspect"
     Invoke-CommandId 32771
@@ -346,7 +361,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     foreach ($control in @($summary, $responseHeaders, $responseBody)) {
         $bounds = [MdiSmokeNative]::Bounds($control)
         $parentBounds = [MdiSmokeNative]::Bounds([MdiSmokeNative]::GetParent($control))
-        Assert-Check ($bounds.Bottom -le $parentBounds.Bottom -and $bounds.Right -le $parentBounds.Right -and ($bounds.Bottom - $bounds.Top) -gt 30) 'Response controls fit the visible pane with readable dimensions'
+        Assert-Check ($bounds.Bottom -le $parentBounds.Bottom -and $bounds.Right -le $parentBounds.Right -and ($bounds.Bottom - $bounds.Top) -gt 30) "Response control $([MdiSmokeNative]::GetDlgCtrlID($control)) fits the visible pane: height=$($bounds.Bottom - $bounds.Top), bottom=$($bounds.Bottom)/$($parentBounds.Bottom), right=$($bounds.Right)/$($parentBounds.Right)"
     }
     if ($Screenshot) {
         Add-Type -AssemblyName System.Drawing

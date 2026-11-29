@@ -269,7 +269,9 @@ BOOL CRequestEditor::PreTranslateMessage(MSG* message)
     // before CFormView's dialog translation can consume them.
     if (message->message == WM_KEYDOWN)
     {
-        if (message->wParam == VK_RETURN && GetKeyState(VK_CONTROL) < 0) { OnSend(); return TRUE; }
+        if (message->wParam == VK_RETURN &&
+            (GetKeyState(VK_CONTROL) < 0 || message->hwnd == m_url.m_hWnd))
+        { OnSend(); return TRUE; }
         if (message->wParam == VK_ESCAPE && static_cast<CCollectionDoc*>(GetDocument())->CurrentRun().Pending())
         { OnCancel(); return TRUE; }
     }

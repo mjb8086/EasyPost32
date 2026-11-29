@@ -8,6 +8,7 @@
 #include "CollectionDialogs.h"
 #include <algorithm>
 #include <set>
+#include <vector>
 #include <afxdlgs.h>
 
 IMPLEMENT_DYNCREATE(CCollectionDoc, CDocument)
@@ -153,8 +154,8 @@ CString CCollectionDoc::StatusText()
 bool CCollectionDoc::InitializeHistory()
 {
     if (m_historyInitialized) return true;
-    wchar_t directory[32768]{};
-    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", directory, _countof(directory)))
+    std::vector<wchar_t> directory(32768);
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", directory.data(), static_cast<DWORD>(directory.size())))
     {
         AfxMessageBox(L"Local application data is unavailable; collection history cannot be enabled.");
         return false;
@@ -162,7 +163,7 @@ bool CCollectionDoc::InitializeHistory()
     try
     {
         m_history = easypost::HistoryStore(easypost::CollectionHistoryPath(
-            std::filesystem::path(directory) / L"EasyPost32", m_collection.id));
+            std::filesystem::path(directory.data()) / L"EasyPost32", m_collection.id));
         m_historyInitialized = true;
         m_history.Load();
     }

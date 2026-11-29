@@ -90,9 +90,10 @@ identified separately. Request/response bodies and credentials are never written
 to the history file. Explicitly enabled history recording retains full details
 in session memory for inspection and resend.
 
-Use Send or **Request > Send (Ctrl+Enter)**; **Cancel (Esc)** interrupts a pending
-transfer. Each request has its own pending/result state; repeated Send is blocked
-until that request completes. Other requests and collections remain usable.
+Use Send, **Enter in the URL field**, or **Request > Send (Ctrl+Enter)**;
+**Cancel (Esc)** interrupts a pending transfer. Each request has its own
+pending/result state; repeated Send is blocked until that request completes.
+Other requests and collections remain usable.
 The main status bar follows the selected request: **Sending...** during a
 transfer, **Cancelling...** while cancelling, and **Done** on completion.
 HTTP and transport errors remain detailed in the response pane. Formatting

@@ -4,6 +4,7 @@
 #include <lexilla/SciLexer.h>
 #include <algorithm>
 #include <filesystem>
+#include <vector>
 
 namespace
 {
@@ -24,10 +25,10 @@ END_MESSAGE_MAP()
 
 bool CBodyEditor::LoadLibraries()
 {
-    wchar_t path[32768]{};
-    const auto length = GetModuleFileNameW(nullptr, path, _countof(path));
-    if (!length || length >= _countof(path)) return false;
-    const auto directory = std::filesystem::path(path).parent_path();
+    std::vector<wchar_t> path(32768);
+    const auto length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+    if (!length || length >= path.size()) return false;
+    const auto directory = std::filesystem::path(path.data()).parent_path();
     constexpr DWORD flags = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;
     libraries.scintilla = LoadLibraryExW((directory / L"Scintilla.dll").c_str(), nullptr, flags);
     libraries.lexilla = LoadLibraryExW((directory / L"Lexilla.dll").c_str(), nullptr, flags);
