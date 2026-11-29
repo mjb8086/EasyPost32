@@ -2,6 +2,7 @@
 #include "BodyEditor.h"
 #include <scintilla/ILexer.h>
 #include <lexilla/SciLexer.h>
+#include <algorithm>
 #include <filesystem>
 
 namespace
@@ -15,6 +16,11 @@ struct EditorLibraries
 };
 EditorLibraries libraries;
 }
+
+BEGIN_MESSAGE_MAP(CBodyEditor, CWnd)
+    ON_NOTIFY_REFLECT_EX(SCN_MODIFIED, &CBodyEditor::OnTextModified)
+    ON_NOTIFY_REFLECT_EX(SCN_ZOOM, &CBodyEditor::OnZoomChanged)
+END_MESSAGE_MAP()
 
 bool CBodyEditor::LoadLibraries()
 {
@@ -42,9 +48,11 @@ void CBodyEditor::Initialize(bool readOnly)
     SendMessage(SCI_STYLESETFORE, STYLE_DEFAULT, RGB(24, 24, 24));
     SendMessage(SCI_STYLESETBACK, STYLE_DEFAULT, GetSysColor(COLOR_WINDOW));
     SendMessage(SCI_STYLECLEARALL);
-    SendMessage(SCI_SETMARGINWIDTHN, 0, 0);
+    SendMessage(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
+    SendMessage(SCI_SETMARGINMASKN, 0, 0);
     SendMessage(SCI_SETMARGINWIDTHN, 1, 0);
     SendMessage(SCI_SETMARGINWIDTHN, 2, 0);
+    StyleLineNumbers();
     SendMessage(SCI_SETSCROLLWIDTH, 1);
     SendMessage(SCI_SETSCROLLWIDTHTRACKING, TRUE);
     SendMessage(SCI_SETTABWIDTH, 2);
@@ -55,6 +63,46 @@ void CBodyEditor::Initialize(bool readOnly)
     // Form traversal owns Tab; Enter remains a source-editing newline.
     SendMessage(SCI_CLEARCMDKEY, SCK_TAB);
     SendMessage(SCI_CLEARCMDKEY, SCK_TAB | (SCMOD_SHIFT << 16));
+}
+
+void CBodyEditor::StyleLineNumbers()
+{
+    SendMessage(SCI_STYLESETFORE, STYLE_LINENUMBER, GetSysColor(COLOR_GRAYTEXT));
+    SendMessage(SCI_STYLESETBACK, STYLE_LINENUMBER, GetSysColor(COLOR_BTNFACE));
+    UpdateLineNumberWidth();
+}
+
+void CBodyEditor::UpdateLineNumberWidth()
+{
+    const auto digits = (std::max)(size_t{3}, std::to_string(SendMessage(SCI_GETLINECOUNT)).size());
+    const auto sample = " " + std::string(digits, '9') + " ";
+    const auto width = SendMessage(SCI_TEXTWIDTH, STYLE_LINENUMBER, reinterpret_cast<LPARAM>(sample.c_str()));
+    if (SendMessage(SCI_GETMARGINWIDTHN, 0) != width)
+        SendMessage(SCI_SETMARGINWIDTHN, 0, width);
+}
+
+BOOL CBodyEditor::OnTextModified(NMHDR* notification, LRESULT* result)
+{
+    *result = 0;
+    const auto* change = reinterpret_cast<SCNotification*>(notification);
+    if (change->linesAdded != 0) UpdateLineNumberWidth();
+    // The request view must still receive this notification to retain edits.
+    return FALSE;
+}
+
+BOOL CBodyEditor::OnZoomChanged(NMHDR*, LRESULT* result)
+{
+    *result = 0;
+    UpdateLineNumberWidth();
+    return FALSE;
+}
+
+LRESULT CBodyEditor::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
+{
+    const auto result = CWnd::WindowProc(message, wParam, lParam);
+    if (message == WM_DPICHANGED || message == WM_DPICHANGED_AFTERPARENT)
+        UpdateLineNumberWidth();
+    return result;
 }
 
 std::string CBodyEditor::Text() const
@@ -92,6 +140,7 @@ void CBodyEditor::SetBodyType(easypost::BodyType type)
     // The null lexer does not overwrite existing token styles.
     SendMessage(SCI_CLEARDOCUMENTSTYLE);
     SendMessage(SCI_STYLECLEARALL); // Lexer style numbers overlap; reset the previous palette.
+    StyleLineNumbers();
     SendMessage(SCI_SETKEYWORDS, 0, reinterpret_cast<LPARAM>(""));
     if (type == Json)
     {

@@ -30,6 +30,11 @@ comments, entities and CDATA. This recognises `application/xml`, `text/xml`
 and `+xml` types with optional charset parameters. Colouring leaves XML source
 unchanged and does not expand entities or fetch external content.
 
+Both main body panes show line numbers starting at 1 for JSON, XML and plain
+text. The gutter grows and shrinks with the line count and follows the text
+currently displayed, including response Raw/Pretty changes. Line numbers are
+display-only and are not included in copied, saved or transmitted body text.
+
 The request body selector offers `application/json`, `text/plain` and
 `application/xml`. It updates the existing Content-Type header and
 preserves other header lines. Explicit selection consolidates duplicate
