@@ -55,12 +55,13 @@ void CCollectionDoc::Send()
             options.verifyTls = CurrentRequest().verifyTls;
             // Retain detailed history only after the user explicitly enables recording.
             std::optional<RequestDraft> historyDraft;
-            if (theApp.history.enabled) historyDraft = resolved;
+            if (m_history.enabled) historyDraft = resolved;
             auto job = theApp.httpJobs.Start(std::move(request), options);
             run = {};
             run.job = std::move(job);
-            run.recordHistory = theApp.history.enabled;
+            run.recordHistory = m_history.enabled;
             run.historyDraft = std::move(historyDraft);
+            if (run.recordHistory) run.historyOriginal = CurrentRequest();
             if (run.recordHistory)
                 run.history = { easypost::UtcTimestamp(), resolved.method,
                     easypost::HistoryUrl(resolved.url, m_collection.variables) };
@@ -94,7 +95,7 @@ void CCollectionDoc::PollCompletions()
             run.completionDispatched = true;
             run.statusNotice.clear();
             changed = true;
-            if (run.recordHistory && theApp.history.enabled)
+            if (run.recordHistory && m_history.enabled)
             {
                 const auto& response = run.job->Response();
                 run.history.status = response.status;
@@ -105,16 +106,17 @@ void CCollectionDoc::PollCompletions()
                     auto entry = run.history;
                     if (run.historyDraft)
                         entry.details = std::make_shared<const easypost::HistoryDetails>(easypost::HistoryDetails{
-                            std::move(*run.historyDraft), response });
-                    theApp.history.Record(entry);
+                            std::move(*run.historyDraft), response, std::move(run.historyOriginal) });
+                    m_history.Record(entry);
                 }
                 catch (const std::exception&)
                 {
-                    theApp.history.enabled = false;
+                    m_history.enabled = false;
                     AfxMessageBox(L"Unable to save local history. Recording has been disabled; your response is still available.");
                 }
             }
             run.historyDraft.reset();
+            run.historyOriginal.reset();
         }
     theApp.httpJobs.Reap();
     if (changed) UpdateAllViews(nullptr, 1);
@@ -144,7 +146,82 @@ CString CCollectionDoc::StatusText()
     if (run.Pending()) return run.cancelling ? L"Cancelling..." : L"Sending...";
     if (!run.preparationError.empty()) return FromUtf8("Request not sent: " + run.preparationError);
     if (run.job) return L"Done"; // HTTP and transport details remain in the response pane.
+    if (run.recorded) return FromUtf8("Recorded response: " + run.recordedTimestamp);
     return L"Ready";
+}
+
+bool CCollectionDoc::InitializeHistory()
+{
+    if (m_historyInitialized) return true;
+    wchar_t directory[32768]{};
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", directory, _countof(directory)))
+    {
+        AfxMessageBox(L"Local application data is unavailable; collection history cannot be enabled.");
+        return false;
+    }
+    try
+    {
+        m_history = easypost::HistoryStore(easypost::CollectionHistoryPath(
+            std::filesystem::path(directory) / L"EasyPost32", m_collection.id));
+        m_historyInitialized = true;
+        m_history.Load();
+    }
+    catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); }
+    return m_historyInitialized;
+}
+
+bool CCollectionDoc::ViewHistoryRequest(std::shared_ptr<const easypost::HistoryDetails> details, std::string timestamp)
+{
+    if (!details || !HasRequest() || CurrentRun().Pending()) return false;
+    const auto* item = easypost::FindItem(m_collection.items, m_selectedId);
+    if (IsRequestModified(*item))
+    {
+        const CString explanation = L"Unsaved changes to \"" + FromUtf8(item->Name()) +
+            L"\" will be overwritten by the historical request. Its name and tree position will be kept.";
+        const TASKDIALOG_BUTTON buttons[]{ { IDYES, L"Replace request" }, { IDCANCEL, L"Cancel" } };
+        TASKDIALOGCONFIG config{ sizeof(config) };
+        config.hwndParent = AfxGetMainWnd()->GetSafeHwnd();
+        config.pszWindowTitle = L"EasyPost32";
+        config.pszMainInstruction = L"Replace unsaved request changes?";
+        config.pszContent = explanation;
+        config.pszMainIcon = TD_WARNING_ICON;
+        config.cButtons = _countof(buttons);
+        config.pButtons = buttons;
+        config.nDefaultButton = IDCANCEL;
+        int selected = IDCANCEL;
+        if (FAILED(TaskDialogIndirect(&config, &selected, nullptr, nullptr)) || selected != IDYES) return false;
+    }
+    auto draft = details->original.value_or(details->request);
+    draft.name = CurrentRequest().name;
+    CurrentRequest() = std::move(draft);
+    auto& run = m_runs[m_selectedId];
+    run = {};
+    run.recorded = std::move(details);
+    run.recordedTimestamp = std::move(timestamp);
+    Changed();
+    return true;
+}
+
+bool CCollectionDoc::DuplicateHistoryRequest(const easypost::HistoryDetails& details)
+{
+    try
+    {
+        auto draft = easypost::DuplicateHistoryRequest(details, m_collection.variables);
+        auto* selected = easypost::FindItem(m_collection.items, m_selectedId);
+        auto* destination = selected && !selected->request ? &selected->items :
+            selected ? easypost::ItemSiblings(m_collection.items, selected->id) : &m_collection.items;
+        const auto index = selected && selected->request ?
+            std::find_if(destination->begin(), destination->end(), [selected](const auto& item) { return &item == selected; }) - destination->begin() + 1 :
+            destination->size();
+        easypost::CollectionItem copy;
+        copy.id = easypost::NewId();
+        copy.request = std::move(draft);
+        m_selectedId = copy.id;
+        destination->insert(destination->begin() + index, std::move(copy));
+        Changed(nullptr, 2);
+        return true;
+    }
+    catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); return false; }
 }
 void CCollectionDoc::SetStatusNotice(std::string text)
 {
@@ -414,7 +491,12 @@ void CCollectionView::OnSelectionChanged(NMHDR* header, LRESULT* result)
     *result = 0;
     auto* change = reinterpret_cast<NMTREEVIEW*>(header);
     if (!m_rebuilding && m_ids.contains(change->itemNew.hItem))
+    {
         static_cast<CCollectionDoc*>(GetDocument())->SelectItem(m_ids.at(change->itemNew.hItem));
+        auto* frame = static_cast<CCollectionFrame*>(GetParentFrame());
+        frame->ShowRequest(false);
+        frame->SetActiveView(this);
+    }
 }
 
 BOOL CCollectionView::PreTranslateMessage(MSG* message)
@@ -428,6 +510,7 @@ BOOL CCollectionView::PreTranslateMessage(MSG* message)
         GetKeyState(VK_CONTROL) >= 0)
     {
         auto* frame = static_cast<CCollectionFrame*>(GetParentFrame());
+        if (frame->HistoryVisible()) { frame->FocusHistory(); return TRUE; }
         if (GetKeyState(VK_SHIFT) < 0)
             static_cast<CResponseView*>(frame->Response())->FocusResponse(true);
         else
@@ -573,11 +656,7 @@ BOOL CCollectionFrame::OnCreateClient(LPCREATESTRUCT, CCreateContext* context)
     const int requestHeight = client.Height() * 3 / 5;
     return m_splitter.CreateStatic(this, 1, 2) &&
         m_splitter.CreateView(0, 0, RUNTIME_CLASS(CCollectionView), CSize(treeWidth, 100), context) &&
-        m_rightSplitter.CreateStatic(&m_splitter, 2, 1, WS_CHILD | WS_VISIBLE,
-            m_splitter.IdFromRowCol(0, 1)) &&
-        m_rightSplitter.CreateView(0, 0, RUNTIME_CLASS(CRequestEditor),
-            CSize(400, requestHeight), context) &&
-        m_rightSplitter.CreateView(1, 0, RUNTIME_CLASS(CResponseView), CSize(400, 200), context);
+        m_content.CreatePane(&m_splitter, m_splitter.IdFromRowCol(0, 1), context, requestHeight);
 }
 
 void CCollectionFrame::OnUpdateFrameTitle(BOOL addToTitle)
@@ -618,6 +697,7 @@ BEGIN_MESSAGE_MAP(CCollectionFrame, CMDIChildWnd)
     ON_COMMAND_RANGE(ID_ITEM_NEW_REQUEST, ID_ITEM_MOVE_DOWN, &CCollectionFrame::OnItemCommand)
     ON_UPDATE_COMMAND_UI_RANGE(ID_ITEM_NEW_REQUEST, ID_ITEM_MOVE_DOWN, &CCollectionFrame::OnUpdateItemCommand)
     ON_COMMAND(ID_COLLECTION_VARIABLES, &CCollectionFrame::OnVariables)
+    ON_COMMAND(ID_LOCAL_HISTORY, &CCollectionFrame::OnHistory)
 END_MESSAGE_MAP()
 
 void CCollectionFrame::OnItemCommand(UINT command)
@@ -640,7 +720,9 @@ void CCollectionFrame::OnVariables()
     }
 }
 
-void CCollectionFrame::OnSend() { static_cast<CCollectionDoc*>(GetActiveDocument())->Send(); }
+void CCollectionFrame::OnHistory() { m_content.ShowHistory(); }
+void CCollectionFrame::FocusHistory() { static_cast<CCollectionHistoryView*>(m_content.HistoryView())->FocusHistory(); }
+void CCollectionFrame::OnSend() { ShowRequest(); static_cast<CCollectionDoc*>(GetActiveDocument())->Send(); }
 void CCollectionFrame::OnCancel() { static_cast<CCollectionDoc*>(GetActiveDocument())->Cancel(); }
 void CCollectionFrame::OnUpdateSend(CCmdUI* command)
 {
@@ -654,12 +736,19 @@ void CCollectionFrame::OnUpdateCancel(CCmdUI* command)
 }
 void CCollectionFrame::OnNextPane()
 {
+    if (HistoryVisible())
+    {
+        if (GetActiveView() == Tree()) static_cast<CCollectionHistoryView*>(m_content.HistoryView())->FocusHistory();
+        else { SetActiveView(Tree()); Tree()->SetFocus(); }
+        return;
+    }
     if (GetActiveView() == Tree()) static_cast<CRequestEditor*>(Editor())->FocusEditor(false);
     else if (GetActiveView() == Editor()) static_cast<CResponseView*>(Response())->FocusResponse(false);
     else { SetActiveView(Tree()); Tree()->SetFocus(); }
 }
 void CCollectionFrame::OnPreviousPane()
 {
+    if (HistoryVisible()) { OnNextPane(); return; }
     if (GetActiveView() == Tree()) static_cast<CResponseView*>(Response())->FocusResponse(false);
     else if (GetActiveView() == Response()) static_cast<CRequestEditor*>(Editor())->FocusEditor(false);
     else { SetActiveView(Tree()); Tree()->SetFocus(); }

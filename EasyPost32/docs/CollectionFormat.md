@@ -117,40 +117,59 @@ values. Multiline ordinary values can be authored in the JSON file if needed.
 
 ## Local history
 
-File > Local History controls a session-only opt-in, initially off. It records
+Each collection's History tab (File > Collection History) controls its own
+session-only opt-in, initially off. It records
 completed sends while their collection remains open. Recording must be enabled
-both at Send and at completion. There is no automatic replay. The history window
+both at Send and at completion. There is no automatic replay. The history page
 is a native resizable `CListCtrl` in report mode, with full-row selection, grid
 lines, draggable column headers and newest-first rows.
 
-For recorded requests, the session also retains immutable copies of the resolved
-sent draft and captured response. Selecting a row shows the original URL, HTTP
+For recorded requests, the session retains immutable copies of the authored
+template, resolved sent draft and captured response. Selecting a row shows the sent URL, HTTP
 status/transport error, timing, request headers/body and response headers/body.
 These read-only tabs do not update the collection editor. Binary/non-UTF-8
 response bodies show a safe placeholder. Display-only line-ending conversion
 does not alter the actual retained or resent bytes.
 
-**Resend selected** composes the resolved original draft directly, without looking
+**Resend** composes the captured resolved draft directly, without looking
 up current collection variables or using later editor changes. Its original TLS
 validation setting is retained, with a visible warning if it was disabled. The
 background worker has Cancel and duplicate-send suppression. Completion adds a
 separate top row with the new response, leaving the original unchanged. Resend
 explicitly records this one result even if automatic collection recording is
-off; it never turns automatic recording on. Closing history or clearing it
-cancels its pending resend and discards its late completion safely.
+off; it never turns automatic recording on. Switching tabs preserves a pending
+resend; clearing history or closing its collection cancels the resend safely.
+
+**View Request** replaces the selected request's method, URL, headers, raw body
+and TLS setting with the retained authored template. Its tree name/identity and
+position are kept. Unsaved request edits require confirmation; pending requests
+cannot be replaced. Request then shows the captured historical response labelled
+with its timestamp. A subsequent normal Send replaces that recorded response.
+**Duplicate** resolves the retained template with current collection variables
+and stores those literal values in a newly identified, unsaved tree request.
+It inserts beside the selected request, inside a selected folder, or at the root.
+No response is invented for this new request. Resolution failures leave the
+collection untouched. Resolved credentials in literal headers/bodies will be
+saved in plaintext with the collection, as the History page explains.
 
 Full details are kept **only for this application session**, not encrypted or
 persisted. They may contain resolved secret values, cookies, headers and bodies;
-the dialog discloses this before recording. At most 64 MiB of captured request
-and response text/binary buffers is retained by the history store, releasing the
+the page discloses this before recording. At most 64 MiB of authored request,
+resolved request and response text/binary buffers is retained per collection, releasing the
 oldest snapshots first while keeping their metadata. Active sends/selected
 views have their own working memory. Metadata-only rows loaded from disk, or
-whose details were released, clearly say so and cannot be resent. Thus an old
+whose details were released, clearly say so and cannot be viewed as requests,
+duplicated or resent. Thus an old
 metadata file cannot reconstruct historical request/response details.
 
-The file is `%LOCALAPPDATA%\EasyPost32\history.json`, with `format:
+Each file is `%LOCALAPPDATA%\EasyPost32\history\<collection-key>.json`, with `format:
 "EasyPost32.history"`, `version: 1`, and an `entries` array. At most the newest
-500 entries remain. Each entry contains exactly:
+500 entries remain per collection. The key is the SHA-256 hash of the collection
+ID, preventing path characters in IDs from escaping the history directory.
+Save As retains the collection ID and its history association. Independently
+opened copies with the same ID have separate session buffers but refer to the
+same persisted metadata file. The former global `history.json` is left untouched
+and is never loaded or guessed into a collection. Each entry contains exactly:
 
 - `timestamp`: UTC `YYYY-MM-DDTHH:MM:SSZ` at Send;
 - `method`: supported HTTP method;
@@ -167,14 +186,14 @@ values, variable names/values and full URLs are never fields in the on-disk
 history file. Runtime snapshot pointers and row identities are not serialized. The store
 sanitizes URLs again at its write boundary. Literal hostnames that a user types
 literally can still be visible as metadata. History is plaintext local metadata,
-bounded and atomically replaced. Clear History empties both memory and disk;
+bounded and atomically replaced. Clear History empties this collection's memory and disk;
 it does not promise forensic erasure of filesystem backups or old disk blocks.
 
-History is loaded only when its dialog is opened and is never a startup
+History is loaded only when its collection's History tab is opened and is never a startup
 dependency. Errors leave visible entries intact and can be cleared in the
-dialog. A write failure disables recording and reports the problem without
+page. A write failure disables recording for that collection and reports the problem without
 discarding the HTTP response. If saving a history Resend fails, its actual new
 response remains inspectable as an unsaved result until another row is selected
-or the dialog is closed. Existing rows and the previous file remain intact.
+or the collection is closed. Existing rows and the previous file remain intact.
 GUI tests override `LOCALAPPDATA` in their private
 child process, so they never modify the developer's real history.

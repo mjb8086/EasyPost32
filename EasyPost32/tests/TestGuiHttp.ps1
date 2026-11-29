@@ -4,6 +4,7 @@ param(
     [switch]$Manual,
     [switch]$InteropOnly,
     [switch]$TreeDragOnly,
+    [switch]$HistoryOnly,
     [string]$Screenshot
 )
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,10 @@ if ($InteropOnly) {
 if ($TreeDragOnly) {
     if ($Manual -or $InteropOnly) { throw 'TreeDragOnly cannot be combined with Manual or InteropOnly.' }
     $arguments += '--tree-drag-only'
+}
+if ($HistoryOnly) {
+    if ($Manual -or $InteropOnly -or $TreeDragOnly) { throw 'HistoryOnly cannot be combined with other modes.' }
+    $arguments += '--history-only'
 }
 & $python @arguments
 exit $LASTEXITCODE

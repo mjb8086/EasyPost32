@@ -29,6 +29,10 @@ public:
     void Changed(CView* sender = nullptr, LPARAM hint = 0);
     void EditItem(UINT command);
     void MoveRequest(const std::string& requestId, const std::string& targetId, easypost::RequestDrop position);
+    bool InitializeHistory();
+    easypost::HistoryStore& History() { return m_history; }
+    bool ViewHistoryRequest(std::shared_ptr<const easypost::HistoryDetails> details, std::string timestamp);
+    bool DuplicateHistoryRequest(const easypost::HistoryDetails& details);
     struct RequestRun
     {
         std::shared_ptr<easypost::HttpJob> job;
@@ -39,6 +43,9 @@ public:
         bool recordHistory = false;
         easypost::HistoryEntry history;
         std::optional<RequestDraft> historyDraft;
+        std::optional<RequestDraft> historyOriginal;
+        std::shared_ptr<const easypost::HistoryDetails> recorded;
+        std::string recordedTimestamp;
         bool Pending() const { return job && !completionDispatched; }
     };
     const RequestRun& CurrentRun() const;
@@ -56,6 +63,8 @@ private:
     std::string m_selectedId;
     RequestDraft m_noRequest;
     std::map<std::string, RequestRun> m_runs;
+    easypost::HistoryStore m_history;
+    bool m_historyInitialized = false;
 };
 
 class CCollectionView : public CTreeView
@@ -101,13 +110,39 @@ private:
     int m_previousHeight = 0;
 };
 
+class CCollectionHistoryView;
+class CCollectionPane : public CWnd
+{
+public:
+    BOOL CreatePane(CWnd* parent, UINT id, CCreateContext* context, int requestHeight);
+    CView* Editor() { return static_cast<CView*>(m_requests.GetPane(0, 0)); }
+    CView* Response() { return static_cast<CView*>(m_requests.GetPane(1, 0)); }
+    void ShowRequest(bool focusEditor = true);
+    void ShowHistory();
+    bool HistoryVisible() const { return m_tabs.GetCurSel() == 1; }
+    CView* HistoryView();
+protected:
+    afx_msg void OnSize(UINT type, int width, int height);
+    afx_msg void OnTabChanged(NMHDR* header, LRESULT* result);
+    DECLARE_MESSAGE_MAP()
+private:
+    void Layout();
+    void SelectTab(int index, bool focusEditor = true);
+    CTabCtrl m_tabs;
+    CResponseSplitter m_requests;
+    CCollectionHistoryView* m_history = nullptr; // CView deletes itself with its HWND.
+};
+
 class CCollectionFrame : public CMDIChildWnd
 {
     DECLARE_DYNCREATE(CCollectionFrame)
 public:
     CView* Tree() { return static_cast<CView*>(m_splitter.GetPane(0, 0)); }
-    CView* Editor() { return static_cast<CView*>(m_rightSplitter.GetPane(0, 0)); }
-    CView* Response() { return static_cast<CView*>(m_rightSplitter.GetPane(1, 0)); }
+    CView* Editor() { return m_content.Editor(); }
+    CView* Response() { return m_content.Response(); }
+    void ShowRequest(bool focusEditor = true) { m_content.ShowRequest(focusEditor); }
+    void FocusHistory();
+    bool HistoryVisible() const { return m_content.HistoryVisible(); }
 protected:
     BOOL OnCreateClient(LPCREATESTRUCT create, CCreateContext* context) override;
     void OnUpdateFrameTitle(BOOL addToTitle) override;
@@ -120,11 +155,12 @@ protected:
     afx_msg void OnItemCommand(UINT command);
     afx_msg void OnUpdateItemCommand(CCmdUI* command);
     afx_msg void OnVariables();
+    afx_msg void OnHistory();
     DECLARE_MESSAGE_MAP()
 
 private:
     CSplitterWnd m_splitter;
-    CResponseSplitter m_rightSplitter;
+    CCollectionPane m_content;
 };
 
 class CMainFrame : public CMDIFrameWnd

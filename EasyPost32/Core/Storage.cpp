@@ -2,13 +2,16 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <bcrypt.h>
 #include "Storage.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <memory>
 #include <set>
 #include <stdexcept>
+#pragma comment(lib, "bcrypt.lib")
 
 namespace easypost
 {
@@ -41,6 +44,12 @@ size_t DetailsBytes(const HistoryDetails& details)
         request.headersText.size() + request.body.size() + response.statusText.size() +
         response.finalUrl.size() + response.rawHeaders.size() + response.body.size();
     for (const auto& [name, value] : response.headers) bytes += name.size() + value.size();
+    if (details.original)
+    {
+        const auto& original = *details.original;
+        bytes += original.name.size() + original.method.size() + original.url.size() +
+            original.headersText.size() + original.body.size();
+    }
     if (response.error) bytes += response.error->message.size();
     return bytes;
 }
@@ -100,6 +109,26 @@ void WriteTextAtomic(const std::filesystem::path& path, const std::string& text)
     }
 }
 Collection LoadCollection(const std::filesystem::path& path) { return DecodeCollection(ReadTextFile(path)); }
+RequestDraft DuplicateHistoryRequest(const HistoryDetails& details, const std::vector<Variable>& variables)
+{
+    auto draft = ResolveDraft(details.original.value_or(details.request), variables);
+    draft.name += " copy";
+    return draft;
+}
+
+std::filesystem::path CollectionHistoryPath(const std::filesystem::path& directory, const std::string& collectionId)
+{
+    Require(!collectionId.empty() && collectionId.size() <= 128, "Invalid collection identity for history.");
+    std::array<unsigned char, 32> hash{};
+    Require(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
+        reinterpret_cast<PUCHAR>(const_cast<char*>(collectionId.data())), static_cast<ULONG>(collectionId.size()),
+        hash.data(), static_cast<ULONG>(hash.size())) >= 0, "Unable to identify collection history.");
+    constexpr char hex[] = "0123456789abcdef";
+    std::string name;
+    for (auto byte : hash) { name += hex[byte >> 4]; name += hex[byte & 15]; }
+    return directory / "history" / (name + ".json");
+}
+
 void SaveCollection(const std::filesystem::path& path, const Collection& collection)
 {
     WriteTextAtomic(path, EncodeCollection(collection));

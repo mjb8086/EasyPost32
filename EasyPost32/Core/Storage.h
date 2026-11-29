@@ -16,7 +16,10 @@ struct HistoryDetails
 {
     RequestDraft request; // Resolved Send snapshot, independent of future collection edits.
     HttpResponse response;
+    std::optional<RequestDraft> original; // Authored template at Send; session-only, like the resolved snapshot.
 };
+RequestDraft DuplicateHistoryRequest(const HistoryDetails& details, const std::vector<Variable>& variables);
+std::filesystem::path CollectionHistoryPath(const std::filesystem::path& directory, const std::string& collectionId);
 struct HistoryEntry
 {
     std::string timestamp, method, url;

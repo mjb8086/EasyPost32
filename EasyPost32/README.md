@@ -7,6 +7,8 @@ This project uses C++20, MFC document/view and classic MDI child windows.
 Each collection has a separate `CCollectionDoc` and `CCollectionFrame`, with a
 native splitter between a request tree (`CCollectionView`) and an editor
 (`CRequestEditor`), plus a second splitter above the response (`CResponseView`).
+The right pane has **Request** and **History** tabs. Request keeps the editor
+and response together; History belongs to that collection and keeps the tree visible.
 The main frame has native menus, an icon toolbar and a status bar. Toolbar
 buttons are ordered Save Collection, Open Collection, New Collection, then a
 separator and Cascade. Hover over a button to see its tooltip.
@@ -130,27 +132,54 @@ or JSON formatting occurs. **Marked secret values stay in memory and are omitted
 on save; reopening requires re-entry.** Ordinary variables, headers and bodies
 are saved as plaintext, as disclosed in the editor and Variables dialog.
 
-File > Local History uses a resizable native report table, with newest results
+The **History** tab (also File > Collection History) uses a native report table, with newest results
 at the top and columns for UTC time, method, endpoint, result, elapsed time and
 detail availability. Select a row to inspect its sent URL, request headers/body
-and response headers/body in read-only tabs. **Resend selected** sends the original
+and response headers/body in read-only tabs. **Resend** sends the captured
 resolved snapshot (including its original TLS setting) on a background worker,
 then adds and selects a new top row without changing the original or any
-collection editor. Cancel send interrupts the worker. Closing history or clearing
-it cancels a history resend without leaving a dangling completion callback.
+collection editor. Cancel send interrupts the worker. Switching tabs keeps a
+resend running; clearing history or closing its collection cancels it safely.
+
+**View Request** restores the historical authored template into the selected
+tree request, keeping its name and position, and opens Request. Unsaved request
+edits require explicit confirmation before replacement. The captured response
+is shown as **Recorded response** with its timestamp; it is not a new send.
+**Duplicate** resolves the retained template using the collection's current
+variables, creates a new request beside the selection (or in the selected folder),
+and opens it in Request. The duplicate stores literal resolved values, including
+any credentials; saving the collection writes those literal headers/bodies in plaintext.
+Unresolved variables leave the collection unchanged and report the problem.
 
 Automatic collection recording remains off by default and must be enabled both
 at Send and at completion. An explicit history Resend records that one result
 even when automatic recording is off. Up to 500 sanitized metadata entries are
-saved under `%LOCALAPPDATA%\EasyPost32\history.json`; the file still contains no
+saved per collection under `%LOCALAPPDATA%\EasyPost32\history\<collection-key>.json`; each file contains no
 paths, queries, user info, headers, bodies or credentials. Secret-bearing
 collections omit the endpoint entirely. Full snapshots are **session-only** and
-may contain credentials; the dialog discloses this. Captured detail buffers have
-a 64 MiB budget, releasing the oldest details while retaining their metadata.
+may contain credentials; the History tab discloses this. Both authored templates
+and captured sends are retained with responses. Detail buffers have a 64 MiB
+budget per collection, releasing the oldest details while retaining their metadata.
 Rows from previous launches, or with released details, say **Metadata only** and
-cannot be resent. Clear removes both the table and session details. Closing a
+cannot be viewed as requests, duplicated or resent. Clear applies only to this
+collection's table and session details. Closing a
 pending collection cancels its work without retaining its response in history.
 See [the format and privacy contract](docs/CollectionFormat.md#local-history).
+The former global history file is left untouched and is not loaded or reassigned
+to a collection. Collection identity determines its metadata file, so Save As
+retains that identity and associated metadata.
+
+Run `tests\TestGuiHttp.ps1 -HistoryOnly` for focused tab, action and isolation checks.
+
+Collection history verification (2026-11-29): x64 Debug and Release solution builds
+passed. Each configuration passed 95 native tests, four offline Postman schema
+checks, and 78 collection/history GUI checks. Debug regression runs also passed
+65 editor/MDI checks, 66 tree-drag checks, and 33 import/export checks (plus the
+GUI Postman export's offline schema check). The Release output was isolated in
+`build\verify-history-release` because the normal Release executable was running.
+The full combined GUI suite was not revalidated; these were focused runs. The
+new layout was inspected at the current display scale; moving between monitors
+with different DPI remains a manual check.
 
 **File > Import** opens Postman Collection v2.1 JSON and OpenAPI 3.0/3.1 JSON as
 independent, unsaved collections. **File > Export Postman v2.1 JSON** exports
@@ -367,8 +396,8 @@ For manual testing, run `tests\TestGuiHttp.ps1 -SkipBuild -Manual`, then:
 4. Add a marked secret variable, reference it in a header, and Send. Save and
    inspect the JSON: the secret row has no value. Reopen and Send again; it must
    request a session value. Missing `{{names}}` must give actionable errors.
-5. Open Local History, explicitly enable recording, then send to fixture URLs
-   with synthetic query tokens. Check the viewer/file for metadata only. A
+5. Open the collection's History tab, explicitly enable recording, then send to fixture URLs
+   with synthetic query tokens. Check that disk history contains metadata only. A
    marked secret anywhere in a collection suppresses its entire endpoint.
    Clear History and confirm the file's entries array is empty.
 6. Try malformed JSON or an unsupported version in a separate test file. The
@@ -542,11 +571,14 @@ The GUI tests also capture `build/history-debug-history.png` and
 `build/history-release-history.png` for the new dialog. These images contain
 only synthetic loopback data and remain ignored build artifacts.
 
-To review manually, enable recording in File > Local History, close the dialog,
-send a request, then reopen history. Click its row and switch between request
-and response tabs. Edit the collection request, reopen history and resend the
-older row: the new top result should use the original sent values. Also try
-Cancel on a slow resend and Clear History while it is pending.
+To review manually, enable recording in the collection's History tab, switch to
+Request and send a request, then return to History. Click its row and inspect
+the request and response detail tabs. Change collection variables and edit the
+current request. Resend should use the original sent values without changing
+Request. View Request should warn before replacing unsaved edits and show the
+recorded response. Duplicate should create a request containing literal values
+resolved with the current variables. Also try Cancel on a slow resend and Clear
+History while it is pending, and confirm another collection's history stays intact.
 
 The existing solution, project identity, icons and About dialog were retained.
 The original Win32 entry point was replaced because it supplied no MFC

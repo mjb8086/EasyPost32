@@ -40,12 +40,17 @@ private:
     void Refresh(int selection = -1);
     bool m_applyFailed = false;
 };
-class CHistoryDialog : public CDialog
+class CCollectionHistoryView : public CFormView
 {
 public:
-    CHistoryDialog();
+    DECLARE_DYNCREATE(CCollectionHistoryView)
+    CCollectionHistoryView();
+    BOOL CreateInPane(CWnd* parent, CCreateContext* context);
+    void Activate();
+    void FocusHistory();
 protected:
-    BOOL OnInitDialog() override;
+    void OnInitialUpdate() override;
+    void OnUpdate(CView* sender, LPARAM hint, CObject* object) override;
     afx_msg void OnRecord();
     afx_msg void OnClear();
     afx_msg void OnSelect(NMHDR* header, LRESULT* result);
@@ -55,9 +60,11 @@ protected:
     afx_msg void OnTimer(UINT_PTR timer);
     afx_msg void OnDestroy();
     afx_msg void OnSize(UINT type, int width, int height);
-    afx_msg void OnGetMinMaxInfo(MINMAXINFO* info);
+    afx_msg void OnViewRequest();
+    afx_msg void OnDuplicate();
     DECLARE_MESSAGE_MAP()
 private:
+    easypost::HistoryStore& History();
     void Refresh();
     void ShowDetails();
     void Layout();
@@ -71,4 +78,6 @@ private:
     std::shared_ptr<const easypost::HistoryDetails> m_unsavedResult;
     std::shared_ptr<easypost::HttpJob> m_job;
     easypost::HistoryEntry m_metadata;
+    std::string m_selectedTimestamp, m_unsavedTimestamp;
+    bool m_layoutActive = false;
 };

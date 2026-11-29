@@ -167,6 +167,7 @@
   <ItemGroup>
     <ClCompile Include="EasyPost32.cpp" />
     <ClCompile Include="CollectionWindow.cpp" />
+    <ClCompile Include="CollectionPane.cpp" />
     <ClCompile Include="RequestEditor.cpp" />
     <ClCompile Include="BodyEditor.cpp" />
     <ClCompile Include="ResponseView.cpp" />

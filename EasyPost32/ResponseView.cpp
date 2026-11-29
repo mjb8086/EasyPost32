@@ -61,10 +61,11 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
 {
     if (!m_body.GetSafeHwnd()) return;
     const auto& run = static_cast<CCollectionDoc*>(GetDocument())->CurrentRun();
-    if (m_initialized && run.job == m_displayedJob && run.preparationError == m_displayedError &&
+    if (m_initialized && run.job == m_displayedJob && run.recorded == m_displayedRecorded && run.preparationError == m_displayedError &&
         run.Pending() == m_pending && run.cancelling == m_cancelling) return;
     m_initialized = true;
     m_displayedJob = run.job;
+    m_displayedRecorded = run.recorded;
     m_displayedError = run.preparationError;
     m_pending = run.Pending();
     m_cancelling = run.cancelling;
@@ -75,9 +76,9 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
     m_prettyBody.clear();
     if (!run.preparationError.empty()) summary = "Request not sent: " + run.preparationError;
     else if (run.Pending()) summary = run.cancelling ? "Cancelling request..." : "Sending request...";
-    else if (run.job)
+    else if (run.job || run.recorded)
     {
-        const auto& response = run.job->Response();
+        const auto& response = run.recorded ? run.recorded->response : run.job->Response();
         const std::string httpStatus = response.status ?
             "HTTP " + std::to_string(response.status) + " " + response.statusText : "No HTTP response";
         summary = response.error ?
@@ -101,6 +102,7 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
                 found = true;
             }
         if (response.bodyIsText) m_bodyType = easypost::MediaBodyType(contentType);
+        if (run.recorded) summary = "Recorded response (" + run.recordedTimestamp + ")\r\n" + summary;
     }
     m_summaryText = std::move(summary);
     m_headers.SetWindowText(FromUtf8(headers));

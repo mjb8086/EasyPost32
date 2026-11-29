@@ -1,5 +1,19 @@
-# Called with the real modal history dialog after a recorded synthetic POST.
-function Test-HistoryDetails([IntPtr]$Dialog, [string]$ExpectedBody, [string]$Screenshot) {
+# Called with the embedded collection history view after a recorded synthetic POST.
+function Get-CollectionHistoryPath([string]$CollectionId) {
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try { $key = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($CollectionId))).Replace('-', '').ToLowerInvariant() }
+    finally { $hash.Dispose() }
+    return Join-Path $env:LOCALAPPDATA "EasyPost32\history\$key.json"
+}
+function Open-CollectionHistory([IntPtr]$Child) {
+    try { [MdiSmokeNative]::SelectCollectionTab($Child, 1) }
+    catch {
+        $dialog = [MdiSmokeNative]::Dialog($app.Id)
+        throw ('Cannot open collection History: ' + [MdiSmokeNative]::Text($dialog) + ' | ' + [MdiSmokeNative]::StaticText($dialog) + ' | ' + $_)
+    }
+    return [MdiSmokeNative]::GetParent([MdiSmokeNative]::Control($Child, 1212))
+}
+function Test-HistoryDetails([IntPtr]$Dialog, [string]$ExpectedBody, [string]$Screenshot, [string]$HistoryPath) {
     $table = [MdiSmokeNative]::Control($Dialog, 1212)
     $details = [MdiSmokeNative]::Control($Dialog, 1214)
     $resend = [MdiSmokeNative]::Control($Dialog, 1217)
@@ -32,7 +46,7 @@ function Test-HistoryDetails([IntPtr]$Dialog, [string]$ExpectedBody, [string]$Sc
     Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($Dialog, 1209), 0xF0, 0, 0).ToInt64() -eq 0) 'Explicit resend does not enable automatic recording'
     [MdiSmokeNative]::SelectListRow($table, 1)
     Assert-Check ([MdiSmokeNative]::ControlText($details) -ceq $originalResponse) 'Clicking the older row restores its original response without overwriting it'
-    $historyPath = Join-Path $env:LOCALAPPDATA 'EasyPost32\history.json'
+
     $lockedHistory = [IO.File]::Open($historyPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     try {
         [MdiSmokeNative]::Send($resend, 0xF5, 0, 0) | Out-Null

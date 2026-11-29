@@ -440,6 +440,41 @@ void RunCollectionTests(const std::string& base, const std::function<void(const 
         Require(loaded.Entries().size() == 500 && loaded.Entries().front().elapsedMs == 1 &&
             loaded.Entries().back().elapsedMs == 500, "History retention did not discard the oldest entry");
     });
+    test("History duplicates resolve original templates with current variables without changing captured sends", []
+    {
+        RequestDraft original = NewRequestDraft("Historical");
+        original.method = "POST";
+        original.url = "{{baseUrl}}/items";
+        original.headersText = "Authorization: Bearer {{token}}\r\nX-Repeat: one\r\nX-Repeat: two";
+        original.body = " {\r\n \"value\" : \"{{value}}\"\r\n} ";
+        original.verifyTls = false;
+        const std::vector<Variable> before{ {"baseUrl", "https://old.example"}, {"token", "old-token", true}, {"value", "old"} };
+        const std::vector<Variable> after{ {"baseUrl", "https://new.example"}, {"token", "new-token", true}, {"value", "new"} };
+        HistoryDetails details{ ResolveDraft(original, before), {}, original };
+        const auto duplicate = DuplicateHistoryRequest(details, after);
+        Require(duplicate.url == "https://new.example/items" && duplicate.name == "Historical copy" &&
+            duplicate.headersText == "Authorization: Bearer new-token\r\nX-Repeat: one\r\nX-Repeat: two" &&
+            duplicate.body == " {\r\n \"value\" : \"new\"\r\n} " && !duplicate.verifyTls,
+            "Duplicate did not use current variables while retaining exact authored formatting and TLS");
+        Require(details.request.url == "https://old.example/items" && details.request.headersText.find("old-token") != std::string::npos &&
+            details.original->url == original.url, "Duplicate mutated the captured send or original template");
+        Reject([&] { DuplicateHistoryRequest(details, {}); });
+    });
+    test("Collection history uses safe separate paths and clearing one collection leaves another intact", []
+    {
+        Temporary temporary;
+        const auto first = CollectionHistoryPath(temporary.path, "../../unsafe:collection");
+        const auto second = CollectionHistoryPath(temporary.path, "another collection");
+        Require(first.parent_path() == temporary.path / "history" && first.filename().string().size() == 69 &&
+            first != second && first == CollectionHistoryPath(temporary.path, "../../unsafe:collection"), "History identity escaped its directory or was unstable");
+        HistoryStore a(first), b(second);
+        a.Record({ UtcTimestamp(), "GET", "https://example.invalid", 200, 1 }, true);
+        b.Record({ UtcTimestamp(), "POST", "https://example.invalid", 201, 2 }, true);
+        a.Clear();
+        HistoryStore reopened(second); reopened.Load();
+        Require(a.Entries().empty() && reopened.Entries().size() == 1 && reopened.Entries()[0].status == 201,
+            "Clearing collection history affected another collection");
+    });
     test("History details retain the sent snapshot but never reach the metadata file", []
     {
         Temporary temporary;
@@ -457,7 +492,7 @@ void RunCollectionTests(const std::string& base, const std::function<void(const 
         response.rawHeaders = "Set-Cookie: SYNTHETIC_COOKIE\r\n";
         response.body = "SYNTHETIC_RESPONSE";
         HistoryEntry entry{UtcTimestamp(), "POST", HistoryUrl(draft.url, {}), 200, 5};
-        entry.details = std::make_shared<const HistoryDetails>(HistoryDetails{draft, response});
+        entry.details = std::make_shared<const HistoryDetails>(HistoryDetails{draft, response, draft});
         store.Record(entry);
         draft.body = "Changed after Send";
         Require(store.Entries()[0].details->request.body.find("SYNTHETIC_REQUEST") != std::string::npos &&
@@ -508,6 +543,20 @@ void RunCollectionTests(const std::string& base, const std::function<void(const 
             oldest.expired() && !newest.expired(), "History memory budget did not release the oldest snapshot");
         store.Clear();
         Require(newest.expired(), "Clear retained session detail buffers");
+    });
+    test("History memory budget includes both authored templates and resolved request bytes", []
+    {
+        Temporary temporary;
+        HistoryStore store(temporary.path / "history.json");
+        HistoryDetails details;
+        details.request.body.assign(HistoryStore::DetailsBudget / 2 + 1, 'a');
+        details.original = RequestDraft{};
+        details.original->body.assign(HistoryStore::DetailsBudget / 2 + 1, 'b');
+        HistoryEntry entry{ UtcTimestamp(), "POST", "http://127.0.0.1", 200, 1 };
+        entry.details = std::make_shared<const HistoryDetails>(std::move(details));
+        store.Record(entry, true);
+        Require(store.Entries().size() == 1 && !store.Entries()[0].details,
+            "Authored templates escaped the collection history memory budget");
     });
     test("Failed history writes retain the original visible detail snapshot and revision", []
     {

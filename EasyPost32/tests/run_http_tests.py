@@ -57,12 +57,15 @@ def main():
     parser.add_argument("--screenshot", type=Path)
     parser.add_argument("--interop-only", action="store_true", help="Run just GUI interoperability checks")
     parser.add_argument("--tree-drag-only", action="store_true", help="Run just GUI collection tree drag checks")
+    parser.add_argument("--history-only", action="store_true", help="Run collection history tabs and actions")
     args = parser.parse_args()
     if args.interop_only and not args.gui:
         parser.error("--interop-only requires --gui")
     if args.tree_drag_only and (not args.gui or args.interop_only):
         parser.error("--tree-drag-only requires --gui and cannot be combined with --interop-only")
     executable = args.executable.resolve(strict=True)
+    if args.history_only and (not args.gui or args.interop_only or args.tree_drag_only):
+        parser.error("--history-only requires --gui and cannot be combined with other modes")
     build = root / "build"
     build.mkdir(exist_ok=True)
     context = multiprocessing.get_context("spawn")
@@ -117,6 +120,8 @@ def main():
                             command.append("-InteropOnly")
                         if args.tree_drag_only:
                             command.append("-TreeDragOnly")
+                        if args.history_only:
+                            command.append("-HistoryOnly")
                     elif args.manual:
                         print(f"HTTP fixture: {http}\nUntrusted TLS fixture: {https}\nRefused connection: {command[5]}", flush=True)
                         print("Try /inspect, /echo, /status/400, /status/500, /delay/3000 and /binary. Close this test GUI to stop the fixtures.", flush=True)
@@ -128,7 +133,7 @@ def main():
                         environment = os.environ.copy()
                         environment["EASYPOST_INTEROP_OUTPUT"] = str(directory)
                         result = subprocess.run(command, env=environment, timeout=None if args.manual else 90, check=False).returncode
-                    if result == 0 and not args.manual and not args.tree_drag_only:
+                    if result == 0 and not args.manual and not args.tree_drag_only and not args.history_only:
                         validate_exports(directory)
                     return result
                 finally:

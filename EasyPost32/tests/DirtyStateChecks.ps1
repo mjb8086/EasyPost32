@@ -54,9 +54,10 @@ function Test-DirtyState([IntPtr]$Main) {
             [MdiSmokeNative]::PostMessage($Main, 0x111, [IntPtr]0xE103, [IntPtr]::Zero) | Out-Null
             $dialog = Wait-DirtyDialog
             Assert-Check ([MdiSmokeNative]::StaticText($dialog).Contains('previous contents were retained') -and [MdiSmokeNative]::Text($child).EndsWith(' *') -and [MdiSmokeNative]::TreeText($tree, $second).EndsWith(' *')) 'Failed save keeps both dirty markers and the previous saved baseline'
-            [MdiSmokeNative]::PostMessage($dialog, 0x111, [IntPtr]1, [IntPtr]::Zero) | Out-Null
+            [MdiSmokeNative]::PostMessage($dialog, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null # Close the informational save-error message.
             $deadline = [DateTime]::UtcNow.AddSeconds(5)
             while ([MdiSmokeNative]::IsWindow($dialog) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 25 }
+            Assert-Check (-not [MdiSmokeNative]::IsWindow($dialog)) 'The expected save-error message is dismissed before further checks'
         } finally { $lock.Dispose() }
         [MdiSmokeNative]::ReplaceText($body, 'second saved body')
         Assert-Check (-not [MdiSmokeNative]::Text($child).EndsWith(' *')) 'Manually restoring saved content after a failed save clears dirty state'

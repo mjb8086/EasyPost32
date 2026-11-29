@@ -1,6 +1,7 @@
 #pragma once
 #include "Http/HttpJobs.h"
 #include "BodyEditor.h"
+namespace easypost { struct HistoryDetails; }
 
 class CResponseView : public CFormView
 {
@@ -29,6 +30,7 @@ private:
     bool m_preferPretty = false;
     CFont m_sourceFont;
     std::shared_ptr<easypost::HttpJob> m_displayedJob;
+    std::shared_ptr<const easypost::HistoryDetails> m_displayedRecorded;
     std::string m_displayedError;
     bool m_pending = false, m_cancelling = false, m_initialized = false, m_layoutActive = false;
 };

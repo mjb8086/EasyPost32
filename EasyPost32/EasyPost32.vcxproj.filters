@@ -48,6 +48,7 @@
     <ClCompile Include="CollectionWindow.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="CollectionPane.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="RequestEditor.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

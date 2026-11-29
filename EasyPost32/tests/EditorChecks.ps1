@@ -78,7 +78,7 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     # Temporarily show only this test instance to exercise the application's real
     # message loop and focus handling, rather than only inspecting tab styles.
     [MdiSmokeNative]::MoveWindow($Main, 20, 20, 1100, 760, $true) | Out-Null
-    [MdiSmokeNative]::ShowWindow($Main, 4) | Out-Null
+    [MdiSmokeNative]::ShowWindow($Main, 5) | Out-Null # SW_SHOW activates this private test instance for keyboard checks.
     [MdiSmokeNative]::Send([MdiSmokeNative]::Client($Main), 0x225, $first.ToInt64(), 0) | Out-Null
     [MdiSmokeNative]::Send($form, 0x28, $method.ToInt64(), 1) | Out-Null # WM_NEXTDLGCTL sets focus in the application's thread.
     foreach ($expected in @($url, $send, $tls, $headers, $contentType, $body, $responseHeaders, $responseBody, $tree, $method)) {
@@ -89,7 +89,11 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
             Start-Sleep -Milliseconds 25
             $actual = [MdiSmokeNative]::Focus($Main)
         } while ($actual -ne $expected -and [DateTime]::UtcNow -lt $deadline)
-        Assert-Check ($actual -eq $expected) "Tab reaches control $([MdiSmokeNative]::GetDlgCtrlID($expected)) through the application message loop"
+        if ($actual -ne $expected) {
+            $focusDialog = [MdiSmokeNative]::Dialog($app.Id)
+            Write-Output "Keyboard failure dialog: $([MdiSmokeNative]::Text($focusDialog)) | $([MdiSmokeNative]::StaticText($focusDialog))"
+        }
+        Assert-Check ($actual -eq $expected) "Tab reaches control $([MdiSmokeNative]::GetDlgCtrlID($expected)) through the application message loop (from $([MdiSmokeNative]::GetDlgCtrlID($focused)), reached $([MdiSmokeNative]::GetDlgCtrlID($actual)))"
     }
 
     foreach ($expected in @($responseHeaders, $tree, $method)) {

@@ -58,7 +58,6 @@ BEGIN
             MENUITEM "Postman v2.1 JSON...", ID_IMPORT_POSTMAN
             MENUITEM "OpenAPI 3.0/3.1 JSON...", ID_IMPORT_OPENAPI
         END
-        MENUITEM "Local &History...", ID_LOCAL_HISTORY
         MENUITEM SEPARATOR
         MENUITEM "E&xit", ID_APP_EXIT
     END
@@ -89,7 +88,7 @@ BEGIN
             MENUITEM "OpenAPI 3.0/3.1 JSON...", ID_IMPORT_OPENAPI
         END
         MENUITEM "&Export Postman v2.1 JSON...", ID_EXPORT_POSTMAN
-        MENUITEM "Local &History...", ID_LOCAL_HISTORY
+        MENUITEM "Collection &History", ID_LOCAL_HISTORY
         MENUITEM "&Close Collection\tCtrl+F4", ID_FILE_CLOSE
         MENUITEM SEPARATOR
         MENUITEM "E&xit", ID_APP_EXIT
@@ -223,12 +222,11 @@ BEGIN
 END
 
 IDD_HISTORY DIALOGEX 0, 0, 700, 470
-STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MAXIMIZEBOX
-CAPTION "Local request history"
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI"
 BEGIN
     CONTROL "&Record collection sends for this session (off by default)", IDC_HISTORY_RECORD, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 8, 8, 684, 16
-    LTEXT "Full request/response details may contain credentials and are kept in memory for this session only. Disk history contains sanitized metadata only. Select a row to inspect it; Resend records a new result.", IDC_HISTORY_NOTICE, 8, 28, 684, 28
+    LTEXT "This collection only. Details are kept in memory; disk history contains sanitized metadata. Duplicate uses current variables and stores literal values, including any credentials, in the collection.", IDC_HISTORY_NOTICE, 8, 28, 684, 28
     CONTROL "", IDC_HISTORY_LIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 8, 60, 684, 152
     LTEXT "Sent &URL:", IDC_HISTORY_URL_LABEL, 8, 220, 45, 14
     EDITTEXT IDC_HISTORY_URL, 58, 218, 634, 18, ES_AUTOHSCROLL | ES_READONLY | WS_TABSTOP
@@ -236,10 +234,11 @@ BEGIN
     CONTROL "", IDC_HISTORY_TABS, "SysTabControl32", WS_TABSTOP, 8, 282, 684, 20
     EDITTEXT IDC_HISTORY_DETAILS, 8, 306, 684, 126, ES_MULTILINE | ES_READONLY | ES_AUTOHSCROLL | ES_AUTOVSCROLL | WS_HSCROLL | WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON "&Clear history", IDC_HISTORY_CLEAR, 8, 444, 78, 18
-    PUSHBUTTON "&Resend selected", IDC_HISTORY_RESEND, 94, 444, 92, 18
-    PUSHBUTTON "Cancel &send", IDC_HISTORY_CANCEL, 194, 444, 78, 18
-    LTEXT "", IDC_HISTORY_PROGRESS, 280, 446, 344, 16
-    DEFPUSHBUTTON "Close", IDOK, 636, 444, 56, 18
+    PUSHBUTTON "&View Request", IDC_HISTORY_VIEW_REQUEST, 94, 444, 82, 18
+    PUSHBUTTON "&Duplicate", IDC_HISTORY_DUPLICATE, 184, 444, 70, 18
+    PUSHBUTTON "&Resend", IDC_HISTORY_RESEND, 262, 444, 62, 18
+    PUSHBUTTON "Cancel &send", IDC_HISTORY_CANCEL, 332, 444, 78, 18
+    LTEXT "", IDC_HISTORY_PROGRESS, 418, 446, 274, 16
 END
 
 IDD_ABOUTBOX DIALOGEX 0, 0, 170, 62

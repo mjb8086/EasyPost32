@@ -1,6 +1,7 @@
 # Real native dialogs and document commands; no application test hooks or CLI.
 function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirectory, [string]$Screenshot) {
     if (-not $WorkDirectory -or -not (Test-Path -LiteralPath $WorkDirectory)) { throw 'Private fixture directory is required' }
+    . (Join-Path $PSScriptRoot 'HistoryChecks.ps1')
     $client = [MdiSmokeNative]::Client($Main)
     Invoke-CommandId 0xE102 # Close the pending Slice 4 synthetic document.
     Invoke-CommandId 0xE100
@@ -126,12 +127,12 @@ function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirecto
     Assert-Check ($saved.format -eq 'EasyPost32.collection' -and $saved.version -eq 1 -and $saved.items.Count -eq 2) 'Save As writes a versioned native collection through the real file dialog'
     Assert-Check ($saved.items[1].items[0].name -ceq 'Nested B' -and $saved.items[1].items[1].name -ceq 'Nested A' -and $saved.items[1].items[1].items[0].request.body -ceq $template) 'Saved folders, requests, sibling order and exact raw body match the editor'
     Assert-Check (-not $savedText.Contains('synthetic-gui-secret') -and $saved.variables[2].secret -and -not ($saved.variables[2].PSObject.Properties.Name -contains 'value')) 'Marked secret value is omitted from saved JSON'
-    $historyPath = Join-Path $env:LOCALAPPDATA 'EasyPost32\history.json'
+    $historyPath = Get-CollectionHistoryPath $saved.id
     Assert-Check (-not (Test-Path -LiteralPath $historyPath)) 'Request history creates no file before explicit opt-in'
-    $history = Open-Dialog 32783
+    $history = Open-CollectionHistory $childA
     Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF0, 0, 0).ToInt64() -eq 0) 'History recording is disabled by default'
     [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF5, 0, 0) | Out-Null
-    Close-Dialog $history
+    [MdiSmokeNative]::SelectCollectionTab($childA, 0)
     Invoke-CommandId 32771
     Wait-Response $childA
     $result = [MdiSmokeNative]::ControlText($responseBody) | ConvertFrom-Json
@@ -163,16 +164,16 @@ function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirecto
     [MdiSmokeNative]::ReplaceText($body, 'Edited after the original Send')
     [MdiSmokeNative]::ReplaceText($headers, 'X-Later: changed')
     [MdiSmokeNative]::ReplaceText($url, $HttpBase + '/status/500')
-    $history = Open-Dialog 32783
+    $history = Open-CollectionHistory $childA
     . (Join-Path $PSScriptRoot 'HistoryChecks.ps1')
-    Test-HistoryDetails -Dialog $history -ExpectedBody $template.Replace('{{message}}', 'synthetic-message') -Screenshot $Screenshot
+    Test-HistoryDetails -Dialog $history -ExpectedBody $template.Replace('{{message}}', 'synthetic-message') -Screenshot $Screenshot -HistoryPath $historyPath
     Assert-Check ([MdiSmokeNative]::ListText([MdiSmokeNative]::Control($history, 1212), 0, 1) -ceq 'POST') 'History table displays completed request metadata'
     [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1210), 0xF5, 0, 0) | Out-Null
     Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1212), 0x1004, 0, 0).ToInt64() -eq 0 -and (([IO.File]::ReadAllText($historyPath) | ConvertFrom-Json).entries.Count -eq 0)) 'Clear history removes entries from both the viewer and local file'
     if ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF0, 0, 0).ToInt64() -ne 0) {
         [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF5, 0, 0) | Out-Null
     }
-    Close-Dialog $history
+    [MdiSmokeNative]::SelectCollectionTab($childA, 0)
     [MdiSmokeNative]::ReplaceText($body, $template)
     [MdiSmokeNative]::ReplaceText($headers, $originalHeaders)
     [MdiSmokeNative]::ReplaceText($url, '{{missing}}/inspect')
@@ -226,19 +227,20 @@ function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirecto
     # Record a binary response and a slow request to verify table lifecycle paths.
     [MdiSmokeNative]::Send($method, 0x14E, 0, 0) | Out-Null # These fixture routes accept GET.
     [MdiSmokeNative]::Send([MdiSmokeNative]::GetParent($method), 0x111, (0x10000 -bor 1000), $method.ToInt64()) | Out-Null
-    $history = Open-Dialog 32783
+    $history = Open-CollectionHistory $childA
     [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF5, 0, 0) | Out-Null
-    Close-Dialog $history
+    [MdiSmokeNative]::SelectCollectionTab($childA, 0)
     [MdiSmokeNative]::ReplaceText($url, $HttpBase + '/binary')
     Invoke-CommandId 32771
     Wait-Response $childA
-    $history = Open-Dialog 32783
+    $history = Open-CollectionHistory $childA
     [MdiSmokeNative]::SelectHistoryTab($history, 3)
     Assert-Check ([MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($history, 1214)).StartsWith('[Binary or non-UTF-8 response:')) 'History displays binary responses safely without dumping their bytes'
-    Close-Dialog $history
+    [MdiSmokeNative]::SelectCollectionTab($childA, 0)
     [MdiSmokeNative]::ReplaceText($url, $HttpBase + '/delay/800')
     Invoke-CommandId 32771
-    $history = Open-Dialog 32783
+    $history = Open-CollectionHistory $childA
+    Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled([MdiSmokeNative]::Control($history, 1222))) 'View Request is disabled while the destination request is pending'
     $historyTable = [MdiSmokeNative]::Control($history, 1212)
     $deadline = [DateTime]::UtcNow.AddSeconds(5)
     while ([MdiSmokeNative]::Send($historyTable, 0x1004, 0, 0).ToInt64() -ne 2 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 25 }
@@ -253,19 +255,35 @@ function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirecto
     Assert-Check ([MdiSmokeNative]::Send($historyTable, 0x1004, 0, 0).ToInt64() -eq 3 -and [MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($history, 1216)).Contains('Transport error:')) 'Cancelling a history resend appends its actual transport error result'
     [MdiSmokeNative]::SelectListRow($historyTable, 1) # The completed slow source row.
     [MdiSmokeNative]::Send($resend, 0xF5, 0, 0) | Out-Null
-    Close-Dialog $history
-    $history = Open-Dialog 32783
+    [MdiSmokeNative]::SelectCollectionTab($childA, 0)
+    $history = Open-CollectionHistory $childA
     $historyTable = [MdiSmokeNative]::Control($history, 1212)
-    Start-Sleep -Milliseconds 150
-    Assert-Check ([MdiSmokeNative]::Send($historyTable, 0x1004, 0, 0).ToInt64() -eq 3) 'Closing history cancels its pending resend safely without a late extra row'
+    Start-Sleep -Milliseconds 1000
+    Assert-Check ([MdiSmokeNative]::Send($historyTable, 0x1004, 0, 0).ToInt64() -eq 4) 'Changing tabs lets the history resend finish and append its result'
     [MdiSmokeNative]::SelectListRow($historyTable, 1)
     [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1217), 0xF5, 0, 0) | Out-Null
     [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1210), 0xF5, 0, 0) | Out-Null
     Start-Sleep -Milliseconds 150
     Assert-Check ([MdiSmokeNative]::Send($historyTable, 0x1004, 0, 0).ToInt64() -eq 0 -and -not [MdiSmokeNative]::IsWindowEnabled([MdiSmokeNative]::Control($history, 1217)) -and [MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($history, 1214)) -eq '') 'Clear cancels pending history work and removes table rows and detailed content'
     [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF5, 0, 0) | Out-Null
-    Close-Dialog $history
+    [MdiSmokeNative]::SelectCollectionTab($childA, 0)
     [MdiSmokeNative]::ReplaceText($url, '{{baseUrl}}/inspect?token=synthetic-query')
     [MdiSmokeNative]::Send($method, 0x14E, 1, 0) | Out-Null
     [MdiSmokeNative]::Send([MdiSmokeNative]::GetParent($method), 0x111, (0x10000 -bor 1000), $method.ToInt64()) | Out-Null
+    # A history worker belongs to its collection even when another tab is visible.
+    [MdiSmokeNative]::Send($method, 0x14E, 0, 0) | Out-Null
+    [MdiSmokeNative]::Send([MdiSmokeNative]::GetParent($method), 0x111, (0x10000 -bor 1000), $method.ToInt64()) | Out-Null
+    [MdiSmokeNative]::ReplaceText($url, $HttpBase + '/delay/1200')
+    $history = Open-CollectionHistory $childA
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF5, 0, 0) | Out-Null
+    [MdiSmokeNative]::SelectCollectionTab($childA, 0)
+    Invoke-CommandId 32771
+    Wait-Response $childA
+    $history = Open-CollectionHistory $childA
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1217), 0xF5, 0, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::IsWindowEnabled([MdiSmokeNative]::Control($history, 1218))) 'A history resend can be pending when its collection closes'
+    Invoke-CommandId 0xE102
+    Start-Sleep -Milliseconds 200
+    Assert-Check (-not [MdiSmokeNative]::IsWindow($childA) -and -not $app.HasExited -and (([IO.File]::ReadAllText($historyPath) | ConvertFrom-Json).entries.Count -eq 1)) 'Closing the collection cancels its history worker without a late history entry or crash'
+    File-Dialog 0xE101 $fileB
 }

@@ -11,7 +11,6 @@
 BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
     ON_COMMAND(ID_FILE_NEW, &CWinApp::OnFileNew)
     ON_COMMAND(ID_FILE_OPEN, &CWinApp::OnFileOpen)
-    ON_COMMAND(ID_LOCAL_HISTORY, &CEasyPost32App::OnHistory)
     ON_COMMAND_RANGE(ID_IMPORT_POSTMAN, ID_IMPORT_OPENAPI, &CEasyPost32App::OnImport)
     ON_COMMAND(ID_EXPORT_POSTMAN, &CEasyPost32App::OnExportPostman)
     ON_UPDATE_COMMAND_UI(ID_EXPORT_POSTMAN, &CEasyPost32App::OnUpdateExport)
@@ -77,25 +76,6 @@ BOOL CEasyPost32App::InitInstance()
     frame->UpdateWindow();
     OnFileNew();
     return TRUE;
-}
-
-void CEasyPost32App::OnHistory()
-{
-    if (!m_historyInitialized)
-    {
-        wchar_t directory[32768]{};
-        if (!GetEnvironmentVariableW(L"LOCALAPPDATA", directory, _countof(directory)))
-        {
-            AfxMessageBox(L"Local application data is unavailable; history cannot be enabled.");
-            return;
-        }
-        history = easypost::HistoryStore(std::filesystem::path(directory) / L"EasyPost32" / L"history.json");
-        m_historyInitialized = true;
-        try { history.Load(); }
-        catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); }
-    }
-    CHistoryDialog dialog;
-    dialog.DoModal();
 }
 
 void CEasyPost32App::OnAppAbout()

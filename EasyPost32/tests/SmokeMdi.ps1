@@ -2,6 +2,7 @@ param(
     [string]$Executable = (Join-Path $PSScriptRoot '..\x64\Debug\EasyPost32.exe'),
     [switch]$Editor,
     [switch]$DirtyOnly,
+    [switch]$HistoryOnly,
     [switch]$InteropOnly,
     [switch]$TreeDragOnly,
     [string]$Screenshot,
@@ -147,6 +148,16 @@ public static class MdiSmokeNative
     public static void SelectListRow(IntPtr list, int row) {
         RemoteMessage(list, remote => StructureBytes(new ListItem { State = 3, StateMask = 3 }),
             (process, remote) => { Send(list, 0x102B, row, remote.ToInt64()); });
+    }
+    public static void SelectCollectionTab(IntPtr child, int index) {
+        IntPtr tabs = Control(child, 1013);
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            int current = (int)Send(tabs, 0x130B, 0, 0).ToInt64();
+            if (current == index) return;
+            int key = current < index ? 0x27 : 0x25;
+            Send(tabs, 0x100, key, 0); Send(tabs, 0x101, key, 0);
+        }
+        throw new Exception("Collection tab keyboard selection failed");
     }
     public static void SelectHistoryTab(IntPtr dialog, int tab) {
         IntPtr tabs = Control(dialog, 1213);
@@ -336,6 +347,16 @@ try {
     Assert-Check ($main -ne [IntPtr]::Zero -and $client -ne [IntPtr]::Zero) 'Native MDI frame launches'
     Assert-Check ([MdiSmokeNative]::Text($main).Contains('EasyPost32')) 'Application title is EasyPost32'
     Assert-Check (@([MdiSmokeNative]::Children($client)).Count -eq 1) 'One collection opens at startup'
+    if ($HistoryOnly) {
+        . (Join-Path $PSScriptRoot 'CollectionHistoryChecks.ps1')
+        Test-CollectionHistory -Main $main -HttpBase $HttpBase -WorkDirectory $env:EASYPOST_TEST_DIRECTORY -Screenshot $Screenshot
+        . (Join-Path $PSScriptRoot 'CollectionChecks.ps1')
+        Test-Collections -Main $main -HttpBase $HttpBase -WorkDirectory $env:EASYPOST_TEST_DIRECTORY -Screenshot $Screenshot
+        Invoke-CommandId 0xE141
+        Assert-Check ($app.WaitForExit(5000) -and $app.ExitCode -eq 0) 'Application exits normally after collection history checks'
+        Write-Output "$script:checkCount GUI checks passed"
+        return
+    }
     if ($TreeDragOnly) {
         . (Join-Path $PSScriptRoot 'TreeDragChecks.ps1')
         Test-TreeDrag -Main $main -HttpBase $HttpBase -Screenshot $Screenshot
