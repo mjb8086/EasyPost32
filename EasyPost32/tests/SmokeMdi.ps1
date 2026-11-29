@@ -1,6 +1,7 @@
 param(
     [string]$Executable = (Join-Path $PSScriptRoot '..\x64\Debug\EasyPost32.exe'),
     [switch]$Editor,
+    [switch]$DirtyOnly,
     [switch]$InteropOnly,
     [switch]$TreeDragOnly,
     [string]$Screenshot,
@@ -358,7 +359,18 @@ try {
     Assert-Check ($children.Count -eq 3 -and @($titles | Select-Object -Unique).Count -eq 3) 'New creates three independent, distinctly titled children'
     Write-Output "Collections: $($titles -join ', ')"
 
+    if ($DirtyOnly) {
+        . (Join-Path $PSScriptRoot 'DirtyStateChecks.ps1')
+        Test-DirtyState -Main $main
+        Invoke-CommandId 0xE141
+        Assert-Check ($app.WaitForExit(5000) -and $app.ExitCode -eq 0) 'Application exits normally after dirty-state checks'
+        Write-Output "$script:checkCount GUI checks passed"
+        return
+    }
+
     if ($Editor) {
+        . (Join-Path $PSScriptRoot 'DirtyStateChecks.ps1')
+        Test-DirtyState -Main $main
         . (Join-Path $PSScriptRoot 'EditorChecks.ps1')
         Test-RequestEditor -Children $children -Main $main -Screenshot $Screenshot
     }

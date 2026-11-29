@@ -74,6 +74,11 @@ Save and Save As use native Windows file dialogs. Modified documents prompt to
 save on close. Nested folders and requests retain their names, order, method,
 URL/header/body source and TLS setting across reopen. Responses are never saved
 in collection files.
+An asterisk in a collection window's title indicates unsaved changes. Request
+names in the tree also show an asterisk when their content differs from the
+last saved state; newly added and imported requests are marked until saved.
+Reverting request edits clears its marker, and a successful collection save
+clears all markers. These indicators are display-only, never part of saved names.
 Send snapshots the current request and runs libcurl on a worker. The response
 pane displays HTTP status, elapsed milliseconds, received/sent body bytes,
 redirect count, final response headers and the unformatted UTF-8 body. Binary

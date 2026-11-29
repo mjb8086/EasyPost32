@@ -27,6 +27,7 @@ BOOL CCollectionDoc::OnNewDocument()
 
     m_collection = easypost::NewCollection(ToUtf8(GetTitle()));
     m_selectedId = easypost::FirstRequestId(m_collection.items);
+    RememberSavedState();
     SetModifiedFlag(FALSE);
     return TRUE;
 }
@@ -158,14 +159,60 @@ void CCollectionDoc::SelectItem(const std::string& id)
 }
 void CCollectionDoc::Changed(CView* sender, LPARAM hint)
 {
-    SetModifiedFlag(TRUE);
+    // Check the edited request first to avoid scanning an unchanged prefix of
+    // the collection on every keystroke. Compare the whole model on reversion.
+    const auto* selected = easypost::FindItem(m_collection.items, m_selectedId);
+    SetModifiedFlag((selected && IsRequestModified(*selected)) || m_collection != m_savedCollection);
     UpdateAllViews(sender, hint);
+}
+
+void CCollectionDoc::RememberSavedState()
+{
+    m_savedRequests.clear();
+    m_savedCollection = m_collection;
+    const auto index = [this](const auto& self, const std::vector<easypost::CollectionItem>& items) -> void
+    {
+        for (const auto& item : items)
+        {
+            if (item.request) m_savedRequests.emplace(item.id, &item);
+            self(self, item.items);
+        }
+    };
+    index(index, m_savedCollection.items);
+}
+
+bool CCollectionDoc::IsRequestModified(const easypost::CollectionItem& item) const
+{
+    if (!item.request) return false;
+    const auto saved = m_savedRequests.find(item.id);
+    return saved == m_savedRequests.end() || item.request != saved->second->request ||
+        item.description != saved->second->description;
+}
+
+CString CCollectionDoc::ItemLabel(const easypost::CollectionItem& item) const
+{
+    return FromUtf8(item.request ? item.request->method + "  " + item.Name() +
+        (IsRequestModified(item) ? " *" : "") : item.Name());
+}
+
+void CCollectionDoc::SetModifiedFlag(BOOL modified)
+{
+    const bool changed = IsModified() != modified;
+    CDocument::SetModifiedFlag(modified);
+    if (!changed) return;
+    std::set<CFrameWnd*> frames;
+    auto position = GetFirstViewPosition();
+    while (position)
+        if (auto* frame = GetNextView(position)->GetParentFrame(); frame && frames.insert(frame).second)
+            frame->OnUpdateFrameTitle(TRUE);
 }
 void CCollectionDoc::AdoptImport(easypost::Collection collection)
 {
     for (auto& [id, run] : m_runs) if (run.job) run.job->Cancel();
     m_runs.clear();
     m_collection = std::move(collection);
+    m_savedRequests.clear();
+    m_savedCollection = {};
     m_selectedId = easypost::FirstRequestId(m_collection.items);
     SetTitle(FromUtf8(m_collection.name));
     Changed(nullptr, 2); // Replace the initial blank tree and its old item IDs.
@@ -179,6 +226,7 @@ BOOL CCollectionDoc::OnOpenDocument(LPCTSTR path)
         m_collection = std::move(candidate);
         m_selectedId = easypost::FirstRequestId(m_collection.items);
         m_runs.clear();
+        RememberSavedState();
         SetModifiedFlag(FALSE);
         return TRUE;
     }
@@ -186,7 +234,14 @@ BOOL CCollectionDoc::OnOpenDocument(LPCTSTR path)
 }
 BOOL CCollectionDoc::OnSaveDocument(LPCTSTR path)
 {
-    try { easypost::SaveCollection(path, m_collection); SetModifiedFlag(FALSE); return TRUE; }
+    try
+    {
+        easypost::SaveCollection(path, m_collection);
+        RememberSavedState();
+        SetModifiedFlag(FALSE);
+        UpdateAllViews(nullptr, 3); // Refresh every marker without reloading editor text or undo.
+        return TRUE;
+    }
     catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); return FALSE; }
 }
 BOOL CCollectionDoc::DoSave(LPCTSTR path, BOOL replace)
@@ -302,7 +357,7 @@ void CCollectionView::InsertItems(const std::vector<easypost::CollectionItem>& i
     auto& tree = GetTreeCtrl();
     for (const auto& item : items)
     {
-        const auto handle = tree.InsertItem(FromUtf8(item.request ? item.request->method + "  " + item.Name() : item.Name()), parent);
+        const auto handle = tree.InsertItem(static_cast<CCollectionDoc*>(GetDocument())->ItemLabel(item), parent);
         m_ids[handle] = item.id;
         InsertItems(item.items, handle);
         if (!item.request) tree.Expand(handle, TVE_EXPAND);
@@ -333,6 +388,12 @@ void CCollectionView::OnUpdate(CView*, LPARAM hint, CObject*)
             if (id == document->SelectedId()) { tree.SelectItem(handle); tree.EnsureVisible(handle); break; }
         m_rebuilding = false;
     }
+    else if (hint == 3)
+    {
+        for (const auto& [handle, id] : m_ids)
+            if (const auto* item = easypost::FindItem(document->Collection().items, id))
+                tree.SetItemText(handle, document->ItemLabel(*item));
+    }
     else if (hint != 1)
     {
         // Draft edits can only change the selected label. Avoid searching the
@@ -342,7 +403,7 @@ void CCollectionView::OnUpdate(CView*, LPARAM hint, CObject*)
             for (const auto& [handle, id] : m_ids)
                 if (id == item->id)
                 {
-                    tree.SetItemText(handle, FromUtf8(item->request ? item->request->method + "  " + item->Name() : item->Name()));
+                    tree.SetItemText(handle, document->ItemLabel(*item));
                     break;
                 }
     }
@@ -517,6 +578,18 @@ BOOL CCollectionFrame::OnCreateClient(LPCREATESTRUCT, CCreateContext* context)
         m_rightSplitter.CreateView(0, 0, RUNTIME_CLASS(CRequestEditor),
             CSize(400, requestHeight), context) &&
         m_rightSplitter.CreateView(1, 0, RUNTIME_CLASS(CResponseView), CSize(400, 200), context);
+}
+
+void CCollectionFrame::OnUpdateFrameTitle(BOOL addToTitle)
+{
+    CMDIChildWnd::OnUpdateFrameTitle(addToTitle);
+    auto* document = GetActiveDocument();
+    if (addToTitle && (GetStyle() & FWS_ADDTOTITLE) && document && document->IsModified())
+    {
+        CString title;
+        GetWindowText(title);
+        SetWindowText(title + L" *");
+    }
 }
 
 BEGIN_MESSAGE_MAP(CResponseSplitter, CSplitterWnd)

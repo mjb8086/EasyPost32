@@ -83,7 +83,7 @@ void CRequestEditor::OnUpdate(CView*, LPARAM hint, CObject*)
 {
     if (!m_method.GetSafeHwnd())
         return;
-    if (hint == 1) { UpdateActions(); return; }
+    if (hint == 1 || hint == 3) { UpdateActions(); return; }
     m_loading = true;
     const auto& request = static_cast<CCollectionDoc*>(GetDocument())->CurrentRequest();
     m_method.SelectString(-1, FromUtf8(request.method));

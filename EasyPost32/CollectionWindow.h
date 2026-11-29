@@ -16,6 +16,9 @@ public:
     BOOL OnOpenDocument(LPCTSTR path) override;
     BOOL OnSaveDocument(LPCTSTR path) override;
     BOOL DoSave(LPCTSTR path, BOOL replace = TRUE) override;
+    void SetModifiedFlag(BOOL modified = TRUE) override;
+    bool IsRequestModified(const easypost::CollectionItem& item) const;
+    CString ItemLabel(const easypost::CollectionItem& item) const;
     void AdoptImport(easypost::Collection collection);
 
     easypost::Collection& Collection() { return m_collection; }
@@ -46,7 +49,10 @@ public:
     void PollCompletions();
 
 private:
+    void RememberSavedState();
     easypost::Collection m_collection;
+    easypost::Collection m_savedCollection;
+    std::map<std::string, const easypost::CollectionItem*> m_savedRequests;
     std::string m_selectedId;
     RequestDraft m_noRequest;
     std::map<std::string, RequestRun> m_runs;
@@ -104,6 +110,7 @@ public:
     CView* Response() { return static_cast<CView*>(m_rightSplitter.GetPane(1, 0)); }
 protected:
     BOOL OnCreateClient(LPCREATESTRUCT create, CCreateContext* context) override;
+    void OnUpdateFrameTitle(BOOL addToTitle) override;
     afx_msg void OnSend();
     afx_msg void OnCancel();
     afx_msg void OnUpdateSend(CCmdUI* command);

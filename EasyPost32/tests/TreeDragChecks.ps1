@@ -41,10 +41,12 @@ public static class TreeDragInput {
     [IO.File]::WriteAllText($file, ($initial | ConvertTo-Json -Depth 40), (New-Object Text.UTF8Encoding $false))
 
     function Next-Tree([IntPtr]$Item, [int]$Relation) { return [MdiSmokeNative]::Send($tree, 0x110A, $Relation, $Item.ToInt64()) }
+    # Ordering checks compare names; dirty-state checks exercise the display suffix.
+    function Row-Name([IntPtr]$Item) { return ([MdiSmokeNative]::TreeText($tree, $Item) -replace ' \*$', '') }
     function Find-Row([string]$Label, [IntPtr]$Parent = [IntPtr]::Zero) {
         $item = if ($Parent -eq [IntPtr]::Zero) { Next-Tree ([IntPtr]::Zero) 0 } else { Next-Tree $Parent 4 }
         while ($item -ne [IntPtr]::Zero) {
-            if ([MdiSmokeNative]::TreeText($tree, $item) -ceq $Label) { return $item }
+            if ((Row-Name $item) -ceq $Label) { return $item }
             $child = Find-Row $Label $item
             if ($child -ne [IntPtr]::Zero) { return $child }
             $item = Next-Tree $item 1
@@ -53,7 +55,7 @@ public static class TreeDragInput {
     }
     function Labels([IntPtr]$Parent) {
         $names = @(); $item = Next-Tree $Parent 4
-        while ($item -ne [IntPtr]::Zero) { $names += [MdiSmokeNative]::TreeText($tree, $item); $item = Next-Tree $item 1 }
+        while ($item -ne [IntPtr]::Zero) { $names += Row-Name $item; $item = Next-Tree $item 1 }
         return ($names -join '|')
     }
     function Select-Row([string]$Label) {
@@ -187,6 +189,7 @@ public static class TreeDragInput {
         $rawHeaders = "X-Repeat: one`r`nX-Repeat: two`r`nUnfinished header  "
         [MdiSmokeNative]::ReplaceText($body, $raw)
         [MdiSmokeNative]::ReplaceText($headers, $rawHeaders)
+        Assert-Check ([MdiSmokeNative]::TreeText($tree, (Find-Row 'POST  Alpha')).EndsWith(' *')) 'Unsaved request edits are marked before dragging'
         Drag-Row 'POST  Alpha' 'POST  Beta' 'After'
         Assert-Check ((Labels (Next-Tree ([IntPtr]::Zero) 0)).StartsWith('POST  Beta|POST  Alpha|')) 'Dropping below a request reorders siblings'
         Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq $raw -and [MdiSmokeNative]::ControlText($headers) -ceq $rawHeaders) 'Drag preserves exact unsaved body and header edits'

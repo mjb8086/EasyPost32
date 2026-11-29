@@ -78,6 +78,9 @@ function Test-Interop([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirectory, 
     Assert-Check (@([MdiSmokeNative]::Children($client)).Count -eq $initialCount) 'Cancel import leaves all existing documents unchanged'
     $report = Import-Interop 32784 $source
     $child = Accept-Import $report ($initialCount + 1)
+    $importTree = [MdiSmokeNative]::Tree($child)
+    $importRequest = [MdiSmokeNative]::Send($importTree, 0x110A, 9, 0)
+    Assert-Check ([MdiSmokeNative]::Text($child).EndsWith(' *') -and [MdiSmokeNative]::TreeText($importTree, $importRequest).EndsWith(' *')) 'Imported collection and selected request are marked unsaved'
     Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Tree($child), 0x1105, 0, 0).ToInt64() -eq 5) 'Postman import rebuilds the tree with both nested folders and requests'
     Assert-Check ([MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($child, 1004)) -ceq $fixture.item[0].item[0].item[0].request.body.raw) 'Nested Postman request is selectable with exact raw JSON source'
     Assert-Check ([MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($survivor, 1004)) -ceq $originalBody) 'Import preserves the existing collection editor'
