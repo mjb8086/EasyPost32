@@ -117,7 +117,6 @@ void CVariablesDialog::OnOK()
 IMPLEMENT_DYNCREATE(CCollectionHistoryView, CFormView)
 CCollectionHistoryView::CCollectionHistoryView() : CFormView(IDD_HISTORY) {}
 BEGIN_MESSAGE_MAP(CCollectionHistoryView, CFormView)
-    ON_BN_CLICKED(IDC_HISTORY_RECORD, &CCollectionHistoryView::OnRecord)
     ON_BN_CLICKED(IDC_HISTORY_CLEAR, &CCollectionHistoryView::OnClear)
     ON_BN_CLICKED(IDC_HISTORY_RESEND, &CCollectionHistoryView::OnResend)
     ON_BN_CLICKED(IDC_HISTORY_CANCEL, &CCollectionHistoryView::OnCancelSend)
@@ -178,7 +177,6 @@ void CCollectionHistoryView::Refresh()
     m_rebuilding = true;
     m_list.SetRedraw(FALSE);
     m_list.DeleteAllItems();
-    CheckDlgButton(IDC_HISTORY_RECORD, History().enabled ? BST_CHECKED : BST_UNCHECKED);
     const auto& entries = History().Entries();
     int selected = -1;
     for (auto item = entries.rbegin(); item != entries.rend(); ++item)
@@ -206,7 +204,12 @@ void CCollectionHistoryView::Refresh()
     m_rebuilding = false;
     ShowDetails();
 }
-void CCollectionHistoryView::OnRecord() { History().enabled = IsDlgButtonChecked(IDC_HISTORY_RECORD) == BST_CHECKED; }
+void CCollectionHistoryView::RecordingDisabled()
+{
+    CancelPending();
+    SetDlgItemText(IDC_HISTORY_PROGRESS, L"");
+    ShowDetails();
+}
 void CCollectionHistoryView::OnClear()
 {
     try
@@ -298,7 +301,7 @@ void CCollectionHistoryView::OnDuplicate()
 }
 void CCollectionHistoryView::OnResend()
 {
-    if (!m_selected || m_job) return;
+    if (!m_selected || m_job || !theApp.HistoryRecording()) return;
     easypost::HttpRequest request;
     std::string error;
     if (!ComposeRequest(m_selected->request, request, error)) { AfxMessageBox(FromUtf8(error)); return; }
@@ -350,7 +353,6 @@ void CCollectionHistoryView::OnTimer(UINT_PTR timer)
             }
             catch (const std::exception&)
             {
-                History().enabled = false;
                 m_unsavedResult = m_metadata.details;
                 m_unsavedTimestamp = m_metadata.timestamp;
                 m_selectedId = 0;
@@ -362,7 +364,6 @@ void CCollectionHistoryView::OnTimer(UINT_PTR timer)
             Refresh();
         }
         if (m_revision != History().Revision()) Refresh();
-        CheckDlgButton(IDC_HISTORY_RECORD, History().enabled ? BST_CHECKED : BST_UNCHECKED);
         theApp.httpJobs.Reap();
     }
     CFormView::OnTimer(timer);
@@ -395,12 +396,11 @@ void CCollectionHistoryView::Layout()
     SetScrollSizes(MM_TEXT, client.Size());
     const auto scroll = GetScrollPosition();
     const int margin = scale(12), width = client.Width() - 2 * margin;
-    const int tableHeight = (std::max)(scale(130), (client.Height() - scale(270)) / 2);
-    const int top = scale(78) + tableHeight + scale(8);
+    const int tableHeight = (std::max)(scale(130), (client.Height() - scale(244)) / 2);
+    const int top = scale(52) + tableHeight + scale(8);
     auto place = [this, scroll](int id, int x, int y, int w, int h) { GetDlgItem(id)->MoveWindow(x - scroll.x, y - scroll.y, w, h); };
-    place(IDC_HISTORY_RECORD, margin, scale(8), width, scale(24));
-    place(IDC_HISTORY_NOTICE, margin, scale(34), width, scale(38));
-    place(IDC_HISTORY_LIST, margin, scale(78), width, tableHeight);
+    place(IDC_HISTORY_NOTICE, margin, scale(8), width, scale(38));
+    place(IDC_HISTORY_LIST, margin, scale(52), width, tableHeight);
     place(IDC_HISTORY_URL_LABEL, margin, top + scale(4), scale(66), scale(22));
     place(IDC_HISTORY_URL, margin + scale(70), top, width - scale(70), scale(26));
     place(IDC_HISTORY_SUMMARY, margin, top + scale(32), width, scale(48));

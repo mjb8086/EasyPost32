@@ -30,6 +30,7 @@ public:
     void EditItem(UINT command);
     void MoveRequest(const std::string& requestId, const std::string& targetId, easypost::RequestDrop position);
     bool InitializeHistory();
+    void HistoryRecordingChanged();
     easypost::HistoryStore& History() { return m_history; }
     bool ViewHistoryRequest(std::shared_ptr<const easypost::HistoryDetails> details, std::string timestamp);
     bool DuplicateHistoryRequest(const easypost::HistoryDetails& details);
@@ -111,6 +112,12 @@ private:
 };
 
 class CCollectionHistoryView;
+// Native tabs have no per-item enabled state; draw the disabled label and veto selection.
+class CCollectionTabs : public CTabCtrl
+{
+protected:
+    void DrawItem(LPDRAWITEMSTRUCT item) override;
+};
 class CCollectionPane : public CWnd
 {
 public:
@@ -119,16 +126,18 @@ public:
     CView* Response() { return static_cast<CView*>(m_requests.GetPane(1, 0)); }
     void ShowRequest(bool focusEditor = true);
     void ShowHistory();
+    void UpdateHistoryAvailability();
     bool HistoryVisible() const { return m_tabs.GetCurSel() == 1; }
     CView* HistoryView();
 protected:
     afx_msg void OnSize(UINT type, int width, int height);
     afx_msg void OnTabChanged(NMHDR* header, LRESULT* result);
+    afx_msg void OnTabChanging(NMHDR* header, LRESULT* result);
     DECLARE_MESSAGE_MAP()
 private:
     void Layout();
     void SelectTab(int index, bool focusEditor = true);
-    CTabCtrl m_tabs;
+    CCollectionTabs m_tabs;
     CResponseSplitter m_requests;
     CCollectionHistoryView* m_history = nullptr; // CView deletes itself with its HWND.
 };
@@ -142,6 +151,7 @@ public:
     CView* Response() { return m_content.Response(); }
     void ShowRequest(bool focusEditor = true) { m_content.ShowRequest(focusEditor); }
     void FocusHistory();
+    void UpdateHistoryAvailability() { m_content.UpdateHistoryAvailability(); }
     bool HistoryVisible() const { return m_content.HistoryVisible(); }
 protected:
     BOOL OnCreateClient(LPCREATESTRUCT create, CCreateContext* context) override;
@@ -156,6 +166,7 @@ protected:
     afx_msg void OnUpdateItemCommand(CCmdUI* command);
     afx_msg void OnVariables();
     afx_msg void OnHistory();
+    afx_msg void OnUpdateHistory(CCmdUI* command);
     DECLARE_MESSAGE_MAP()
 
 private:

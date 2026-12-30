@@ -15,9 +15,31 @@ BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
     ON_COMMAND(ID_EXPORT_POSTMAN, &CEasyPost32App::OnExportPostman)
     ON_UPDATE_COMMAND_UI(ID_EXPORT_POSTMAN, &CEasyPost32App::OnUpdateExport)
     ON_COMMAND(ID_APP_ABOUT, &CEasyPost32App::OnAppAbout)
+    ON_COMMAND(ID_RECORD_HISTORY, &CEasyPost32App::OnRecordHistory)
+    ON_UPDATE_COMMAND_UI(ID_RECORD_HISTORY, &CEasyPost32App::OnUpdateRecordHistory)
 END_MESSAGE_MAP()
 
 CEasyPost32App theApp;
+
+void CEasyPost32App::OnRecordHistory() { SetHistoryRecording(!m_historyRecording); }
+void CEasyPost32App::OnUpdateRecordHistory(CCmdUI* command)
+{
+    command->Enable(TRUE);
+    command->SetCheck(m_historyRecording);
+}
+void CEasyPost32App::SetHistoryRecording(bool enabled)
+{
+    if (m_historyRecording == enabled) return;
+    m_historyRecording = enabled;
+    auto templates = GetFirstDocTemplatePosition();
+    while (templates)
+    {
+        auto* docTemplate = GetNextDocTemplate(templates);
+        auto documents = docTemplate->GetFirstDocPosition();
+        while (documents)
+            static_cast<CCollectionDoc*>(docTemplate->GetNextDoc(documents))->HistoryRecordingChanged();
+    }
+}
 
 int CEasyPost32App::ExitInstance()
 {

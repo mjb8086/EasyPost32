@@ -48,10 +48,10 @@ public:
     BOOL CreateInPane(CWnd* parent, CCreateContext* context);
     void Activate();
     void FocusHistory();
+    void RecordingDisabled();
 protected:
     void OnInitialUpdate() override;
     void OnUpdate(CView* sender, LPARAM hint, CObject* object) override;
-    afx_msg void OnRecord();
     afx_msg void OnClear();
     afx_msg void OnSelect(NMHDR* header, LRESULT* result);
     afx_msg void OnTab(NMHDR* header, LRESULT* result);

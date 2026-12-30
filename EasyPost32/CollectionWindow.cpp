@@ -56,11 +56,12 @@ void CCollectionDoc::Send()
             options.verifyTls = CurrentRequest().verifyTls;
             // Retain detailed history only after the user explicitly enables recording.
             std::optional<RequestDraft> historyDraft;
-            if (m_history.enabled) historyDraft = resolved;
+            const bool recordHistory = theApp.HistoryRecording() && InitializeHistory();
+            if (recordHistory) historyDraft = resolved;
             auto job = theApp.httpJobs.Start(std::move(request), options);
             run = {};
             run.job = std::move(job);
-            run.recordHistory = m_history.enabled;
+            run.recordHistory = recordHistory;
             run.historyDraft = std::move(historyDraft);
             if (run.recordHistory) run.historyOriginal = CurrentRequest();
             if (run.recordHistory)
@@ -96,7 +97,7 @@ void CCollectionDoc::PollCompletions()
             run.completionDispatched = true;
             run.statusNotice.clear();
             changed = true;
-            if (run.recordHistory && m_history.enabled)
+            if (run.recordHistory && theApp.HistoryRecording())
             {
                 const auto& response = run.job->Response();
                 run.history.status = response.status;
@@ -112,7 +113,7 @@ void CCollectionDoc::PollCompletions()
                 }
                 catch (const std::exception&)
                 {
-                    m_history.enabled = false;
+                    theApp.SetHistoryRecording(false);
                     AfxMessageBox(L"Unable to save local history. Recording has been disabled; your response is still available.");
                 }
             }
@@ -168,7 +169,23 @@ bool CCollectionDoc::InitializeHistory()
         m_history.Load();
     }
     catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); }
+    m_history.enabled = theApp.HistoryRecording();
     return m_historyInitialized;
+}
+
+void CCollectionDoc::HistoryRecordingChanged()
+{
+    m_history.enabled = theApp.HistoryRecording();
+    if (!theApp.HistoryRecording())
+        for (auto& [id, run] : m_runs)
+        {
+            run.recordHistory = false;
+            run.historyDraft.reset();
+            run.historyOriginal.reset();
+        }
+    auto position = GetFirstViewPosition();
+    if (position)
+        static_cast<CCollectionFrame*>(GetNextView(position)->GetParentFrame())->UpdateHistoryAvailability();
 }
 
 bool CCollectionDoc::ViewHistoryRequest(std::shared_ptr<const easypost::HistoryDetails> details, std::string timestamp)
@@ -699,6 +716,7 @@ BEGIN_MESSAGE_MAP(CCollectionFrame, CMDIChildWnd)
     ON_UPDATE_COMMAND_UI_RANGE(ID_ITEM_NEW_REQUEST, ID_ITEM_MOVE_DOWN, &CCollectionFrame::OnUpdateItemCommand)
     ON_COMMAND(ID_COLLECTION_VARIABLES, &CCollectionFrame::OnVariables)
     ON_COMMAND(ID_LOCAL_HISTORY, &CCollectionFrame::OnHistory)
+    ON_UPDATE_COMMAND_UI(ID_LOCAL_HISTORY, &CCollectionFrame::OnUpdateHistory)
 END_MESSAGE_MAP()
 
 void CCollectionFrame::OnItemCommand(UINT command)
@@ -722,6 +740,7 @@ void CCollectionFrame::OnVariables()
 }
 
 void CCollectionFrame::OnHistory() { m_content.ShowHistory(); }
+void CCollectionFrame::OnUpdateHistory(CCmdUI* command) { command->Enable(theApp.HistoryRecording()); }
 void CCollectionFrame::FocusHistory() { static_cast<CCollectionHistoryView*>(m_content.HistoryView())->FocusHistory(); }
 void CCollectionFrame::OnSend() { ShowRequest(); static_cast<CCollectionDoc*>(GetActiveDocument())->Send(); }
 void CCollectionFrame::OnCancel() { static_cast<CCollectionDoc*>(GetActiveDocument())->Cancel(); }
@@ -790,8 +809,9 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
     if (CMDIFrameWnd::OnCreate(create) == -1)
         return -1;
 
-    const UINT buttons[] = { ID_FILE_SAVE, ID_FILE_OPEN, ID_FILE_NEW, ID_SEPARATOR, ID_WINDOW_CASCADE };
-    if (!m_toolbar.CreateEx(this, TBSTYLE_FLAT,
+    const UINT buttons[] = { ID_FILE_SAVE, ID_FILE_OPEN, ID_FILE_NEW, ID_SEPARATOR, ID_WINDOW_CASCADE,
+        ID_SEPARATOR, ID_RECORD_HISTORY };
+    if (!m_toolbar.CreateEx(this, TBSTYLE_FLAT | TBSTYLE_LIST,
             WS_CHILD | WS_VISIBLE | CBRS_TOP | CBRS_TOOLTIPS | CBRS_FLYBY) ||
         !m_toolbar.SetButtons(buttons, _countof(buttons)))
         return -1;
@@ -818,14 +838,22 @@ int CMainFrame::OnCreate(LPCREATESTRUCT create)
             return -1;
         const int image = m_toolbarImages.Add(&bitmap, RGB(255, 0, 255));
         if (image < 0) return -1;
-        m_toolbar.SetButtonInfo(m_toolbar.CommandToIndex(bitmapCommands[i]), bitmapCommands[i], TBBS_BUTTON, image);
+        m_toolbar.SetButtonInfo(m_toolbar.CommandToIndex(bitmapCommands[i]), bitmapCommands[i], TBBS_BUTTON | BTNS_AUTOSIZE, image);
     }
 
     m_toolbar.GetToolBarCtrl().SetImageList(&m_toolbarImages);
-    m_toolbar.SetButtonInfo(m_toolbar.CommandToIndex(ID_FILE_NEW), ID_FILE_NEW, TBBS_BUTTON, newImage);
+    m_toolbar.GetToolBarCtrl().SetExtendedStyle(TBSTYLE_EX_MIXEDBUTTONS);
+    m_toolbar.SetButtonInfo(m_toolbar.CommandToIndex(ID_FILE_NEW), ID_FILE_NEW, TBBS_BUTTON | BTNS_AUTOSIZE, newImage);
     m_toolbar.SetButtonInfo(3, ID_SEPARATOR, TBBS_SEPARATOR, MulDiv(8, dpi, 96));
     m_toolbar.SetSizes(CSize(imageSize + MulDiv(8, dpi, 96), imageSize + MulDiv(8, dpi, 96)),
         CSize(imageSize, imageSize));
+    m_toolbar.SetButtonInfo(5, ID_SEPARATOR, TBBS_SEPARATOR, MulDiv(8, dpi, 96));
+    m_toolbar.SetButtonInfo(6, ID_RECORD_HISTORY, TBBS_CHECKBOX, I_IMAGENONE);
+    m_toolbar.SetButtonText(6, L"Record History");
+    TBBUTTONINFO historyButton{ sizeof(historyButton) };
+    historyButton.dwMask = TBIF_STYLE;
+    historyButton.fsStyle = BTNS_CHECK | BTNS_SHOWTEXT | BTNS_AUTOSIZE;
+    m_toolbar.GetToolBarCtrl().SetButtonInfo(ID_RECORD_HISTORY, &historyButton);
 
     const UINT indicators[] = { ID_SEPARATOR };
     if (!m_statusBar.Create(this) ||

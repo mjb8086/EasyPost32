@@ -117,10 +117,13 @@ values. Multiline ordinary values can be authored in the JSON file if needed.
 
 ## Local history
 
-Each collection's History tab (File > Collection History) controls its own
-session-only opt-in, initially off. It records
-completed sends while their collection remains open. Recording must be enabled
-both at Send and at completion. There is no automatic replay. The history page
+Record History on the toolbar or History menu controls a global session-only
+opt-in, initially off. Each collection retains its own history entries. When
+recording is off, all History tabs and History > Collection History are disabled;
+open History pages return to Request. Disabling preserves existing entries,
+discards capture for pending sends, and cancels pending history resends. New
+collections inherit the setting. It records completed sends while their collection
+remains open and recording stays enabled. There is no automatic replay. The history page
 is a native resizable `CListCtrl` in report mode, with full-row selection, grid
 lines, draggable column headers and newest-first rows.
 
@@ -135,10 +138,9 @@ does not alter the actual retained or resent bytes.
 up current collection variables or using later editor changes. Its original TLS
 validation setting is retained, with a visible warning if it was disabled. The
 background worker has Cancel and duplicate-send suppression. Completion adds a
-separate top row with the new response, leaving the original unchanged. Resend
-explicitly records this one result even if automatic collection recording is
-off; it never turns automatic recording on. Switching tabs preserves a pending
-resend; clearing history or closing its collection cancels the resend safely.
+separate top row with the new response, leaving the original unchanged.
+Switching tabs preserves a pending resend; disabling recording, clearing history
+or closing its collection cancels the resend safely.
 
 **View Request** replaces the selected request's method, URL, headers, raw body
 and TLS setting with the retained authored template. Its tree name/identity and
@@ -189,9 +191,10 @@ literally can still be visible as metadata. History is plaintext local metadata,
 bounded and atomically replaced. Clear History empties this collection's memory and disk;
 it does not promise forensic erasure of filesystem backups or old disk blocks.
 
-History is loaded only when its collection's History tab is opened and is never a startup
+History is loaded when its collection's History tab is opened or its first send
+with global recording enabled, and is never a startup
 dependency. Errors leave visible entries intact and can be cleared in the
-page. A write failure disables recording for that collection and reports the problem without
+page. A normal send's history write failure disables global recording and reports the problem without
 discarding the HTTP response. If saving a history Resend fails, its actual new
 response remains inspectable as an unsaved result until another row is selected
 or the collection is closed. Existing rows and the previous file remain intact.

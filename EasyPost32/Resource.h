@@ -28,6 +28,7 @@
 #define ID_IMPORT_POSTMAN         32784
 #define ID_IMPORT_OPENAPI         32785
 #define ID_EXPORT_POSTMAN         32786
+#define ID_RECORD_HISTORY         32787
 #define IDD_COMPATIBILITY         135
 #define IDC_COMPATIBILITY_TEXT    1211
 #define IDD_ITEM_NAME             132
@@ -42,7 +43,6 @@
 #define IDC_VARIABLE_DELETE       1206
 #define IDC_VARIABLE_NEW          1207
 #define IDC_HISTORY_TEXT          1208
-#define IDC_HISTORY_RECORD        1209
 #define IDC_HISTORY_CLEAR         1210
 #define IDC_HISTORY_LIST          1212
 #define IDC_HISTORY_TABS          1213
@@ -93,7 +93,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 
 #define _APS_NEXT_RESOURCE_VALUE	140
-#define _APS_NEXT_COMMAND_VALUE		32787
+#define _APS_NEXT_COMMAND_VALUE		32788
 #define _APS_NEXT_CONTROL_VALUE		1224
 #define _APS_NEXT_SYMED_VALUE		110
 #endif

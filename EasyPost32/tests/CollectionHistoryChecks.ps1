@@ -66,12 +66,17 @@ function Test-CollectionHistory([IntPtr]$Main, [string]$HttpBase, [string]$WorkD
     Assert-Check ($tabs -ne [IntPtr]::Zero -and [MdiSmokeNative]::Send($tabs, 0x1304, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::IsWindowVisible($body)) 'Collection opens with native Request and History tabs above the editor'
     $historyPath = Get-CollectionHistoryPath $id
     Assert-Check (-not (Test-Path -LiteralPath $historyPath)) 'Opening a collection does not create or load a global history file'
+    Assert-Check (-not (Get-HistoryRecording)) 'Global history recording starts off'
+    [MdiSmokeNative]::Send($tabs, 0x100, 0x27, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Send($tabs, 0x130B, 0, 0).ToInt64() -eq 0) 'Disabled History tab rejects keyboard navigation'
+    Invoke-CommandId 32783
+    Assert-Check ([MdiSmokeNative]::Send($tabs, 0x130B, 0, 0).ToInt64() -eq 0) 'Collection History command cannot open the disabled tab'
+    Set-HistoryRecording $true
     $history = Open-CollectionHistory $child
     $table = [MdiSmokeNative]::Control($history, 1212)
     $resend = [MdiSmokeNative]::Control($history, 1217)
     Assert-Check ([MdiSmokeNative]::IsWindowVisible($table) -and -not [MdiSmokeNative]::IsWindowVisible($body) -and [MdiSmokeNative]::ControlText($url) -ceq '{{baseUrl}}') 'History replaces the right-hand page and preserves the request editor'
-    Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF0, 0, 0).ToInt64() -eq 0) 'History recording is opt-in for this collection'
-    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1209), 0xF5, 0, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Control($history, 1209) -eq [IntPtr]::Zero) 'History page no longer has a per-collection recording checkbox'
     [MdiSmokeNative]::SelectCollectionTab($child, 0)
     [MdiSmokeNative]::Send($send, 0xF5, 0, 0) | Out-Null
     Wait-HistoryResponse
@@ -123,9 +128,44 @@ function Test-CollectionHistory([IntPtr]$Main, [string]$HttpBase, [string]$WorkD
     Invoke-CommandId 0xE100
     $other = [MdiSmokeNative]::Send($client, 0x229, 0, 0)
     $otherHistory = Open-CollectionHistory $other
-    Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($otherHistory, 1212), 0x1004, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::Send([MdiSmokeNative]::Control($otherHistory, 1209), 0xF0, 0, 0).ToInt64() -eq 0) 'A different collection has independent history and recording settings'
+    Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($otherHistory, 1212), 0x1004, 0, 0).ToInt64() -eq 0 -and (Get-HistoryRecording)) 'A new collection shares global recording and has independent history entries'
     [MdiSmokeNative]::Send([MdiSmokeNative]::Control($otherHistory, 1210), 0xF5, 0, 0) | Out-Null
     Assert-Check ([MdiSmokeNative]::Send($table, 0x1004, 0, 0).ToInt64() -eq 2) 'Clearing another collection does not affect this history'
+    # Exercise the toolbar click route rather than only WM_COMMAND.
+    Set-HistoryRecording $false -Toolbar
+    foreach ($window in @($child, $other)) {
+        $windowTabs = [MdiSmokeNative]::Control($window, 1013)
+        Assert-Check ([MdiSmokeNative]::Send($windowTabs, 0x130B, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::IsWindowVisible([MdiSmokeNative]::Control($window, 1004))) 'Disabling recording returns each open History page to Request'
+        [MdiSmokeNative]::Send($windowTabs, 0x100, 0x27, 0) | Out-Null
+        Assert-Check ([MdiSmokeNative]::Send($windowTabs, 0x130B, 0, 0).ToInt64() -eq 0) 'History stays disabled in each open collection'
+    }
+    Invoke-CommandId 0xE100
+    $disabledChild = [MdiSmokeNative]::Send($client, 0x229, 0, 0)
+    $disabledTabs = [MdiSmokeNative]::Control($disabledChild, 1013)
+    [MdiSmokeNative]::Send($disabledTabs, 0x100, 0x27, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Send($disabledTabs, 0x130B, 0, 0).ToInt64() -eq 0) 'A collection created with recording off inherits the disabled tab'
+    Invoke-CommandId 0xE102
+    Set-HistoryRecording $true
+    $otherHistory = Open-CollectionHistory $other
+    [MdiSmokeNative]::Send($client, 0x222, $child.ToInt64(), 0) | Out-Null
+    $history = Open-CollectionHistory $child
+    Assert-Check ([MdiSmokeNative]::Send($table, 0x1004, 0, 0).ToInt64() -eq 2) 'Re-enabling history retains the existing collection entries'
+    [MdiSmokeNative]::SelectCollectionTab($child, 0)
+    [MdiSmokeNative]::ReplaceText($url, "$HttpBase/delay/800")
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($child, 1000), 0x14E, 0, 0) | Out-Null
+    [MdiSmokeNative]::Send([MdiSmokeNative]::GetParent($url), 0x111, (0x10000 -bor 1000), [MdiSmokeNative]::Control($child, 1000).ToInt64()) | Out-Null
+    [MdiSmokeNative]::Send($send, 0xF5, 0, 0) | Out-Null
+    Set-HistoryRecording $false
+    Set-HistoryRecording $true
+    Wait-HistoryResponse
+    $history = Open-CollectionHistory $child
+    Assert-Check ([MdiSmokeNative]::Send($table, 0x1004, 0, 0).ToInt64() -eq 2) 'Disabling recording during a send prevents capture even after re-enabling'
+    # Restore the duplicate's authored content before the existing save/reopen checks.
+    [MdiSmokeNative]::SelectCollectionTab($child, 0)
+    [MdiSmokeNative]::ReplaceText($url, "$HttpBase/inspect?marker=new")
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($child, 1000), 0x14E, 1, 0) | Out-Null
+    [MdiSmokeNative]::Send([MdiSmokeNative]::GetParent($url), 0x111, (0x10000 -bor 1000), [MdiSmokeNative]::Control($child, 1000).ToInt64()) | Out-Null
+    [MdiSmokeNative]::Send($client, 0x222, $other.ToInt64(), 0) | Out-Null
     Invoke-CommandId 0xE102
     if ($Screenshot) {
         Add-Type -AssemblyName System.Drawing
@@ -152,11 +192,18 @@ function Test-CollectionHistory([IntPtr]$Main, [string]$HttpBase, [string]$WorkD
     $fileEdit = [MdiSmokeNative]::FirstClass($combo, 'Edit')
     [MdiSmokeNative]::ReplaceText($fileEdit, $fixturePath)
     Finish-HistoryDialog $dialog 1
-    $child = [MdiSmokeNative]::Send($client, 0x229, 0, 0)
+    $deadline = [DateTime]::UtcNow.AddSeconds(5)
+    do {
+        $child = [MdiSmokeNative]::Send($client, 0x229, 0, 0)
+        if ([MdiSmokeNative]::Text($child) -ceq 'collection-history.dp32.json') { break }
+        Start-Sleep -Milliseconds 25
+    } while ([DateTime]::UtcNow -lt $deadline)
+    Assert-Check ([MdiSmokeNative]::Text($child) -ceq 'collection-history.dp32.json') 'Reopened collection is active after its file dialog closes'
     $history = Open-CollectionHistory $child
     Assert-Check ([MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1212), 0x1004, 0, 0).ToInt64() -eq 2 -and -not [MdiSmokeNative]::IsWindowEnabled([MdiSmokeNative]::Control($history, 1217)) -and -not [MdiSmokeNative]::IsWindowEnabled([MdiSmokeNative]::Control($history, 1222)) -and -not [MdiSmokeNative]::IsWindowEnabled([MdiSmokeNative]::Control($history, 1223))) 'Reopened metadata-only rows cannot resend, view or duplicate missing details'
     Assert-Check (-not (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'EasyPost32\history.json'))) 'Collection workflow never creates a global history file'
     Invoke-CommandId 0xE102
     Invoke-CommandId 0xE102
     Invoke-CommandId 0xE100
+    Set-HistoryRecording $false
 }

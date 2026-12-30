@@ -11,7 +11,7 @@ The right pane has **Request** and **History** tabs. Request keeps the editor
 and response together; History belongs to that collection and keeps the tree visible.
 The main frame has native menus, an icon toolbar and a status bar. Toolbar
 buttons are ordered Save Collection, Open Collection, New Collection, then a
-separator and Cascade. Hover over a button to see its tooltip.
+separator and Cascade, followed by a **Record History** toggle. Hover over a button to see its tooltip.
 Save applies to the active collection, prompting for a path when it is new.
 One collection opens at startup; Ctrl+N creates another.
 
@@ -133,7 +133,7 @@ or JSON formatting occurs. **Marked secret values stay in memory and are omitted
 on save; reopening requires re-entry.** Ordinary variables, headers and bodies
 are saved as plaintext, as disclosed in the editor and Variables dialog.
 
-The **History** tab (also File > Collection History) uses a native report table, with newest results
+The **History** tab (also History > Collection History) uses a native report table, with newest results
 at the top and columns for UTC time, method, endpoint, result, elapsed time and
 detail availability. Select a row to inspect its sent URL, request headers/body
 and response headers/body in read-only tabs. **Resend** sends the captured
@@ -152,9 +152,14 @@ and opens it in Request. The duplicate stores literal resolved values, including
 any credentials; saving the collection writes those literal headers/bodies in plaintext.
 Unresolved variables leave the collection unchanged and report the problem.
 
-Automatic collection recording remains off by default and must be enabled both
-at Send and at completion. An explicit history Resend records that one result
-even when automatic recording is off. Up to 500 sanitized metadata entries are
+The toolbar's **Record History** toggle and **History > Record History** control
+recording globally for this session, initially off. When off, every collection's
+History tab is greyed and unavailable; any open History page returns to Request.
+Existing entries are retained and become available when recording is enabled again.
+Turning recording off discards capture for pending collection sends and cancels
+pending history resends; enabling it again does not retroactively record those sends.
+New collections inherit the current global setting. History remains separate for
+each collection. Up to 500 sanitized metadata entries are
 saved per collection under `%LOCALAPPDATA%\EasyPost32\history\<collection-key>.json`; each file contains no
 paths, queries, user info, headers, bodies or credentials. Secret-bearing
 collections omit the endpoint entirely. Full snapshots are **session-only** and
@@ -397,7 +402,7 @@ For manual testing, run `tests\TestGuiHttp.ps1 -SkipBuild -Manual`, then:
 4. Add a marked secret variable, reference it in a header, and Send. Save and
    inspect the JSON: the secret row has no value. Reopen and Send again; it must
    request a session value. Missing `{{names}}` must give actionable errors.
-5. Open the collection's History tab, explicitly enable recording, then send to fixture URLs
+5. Enable Record History on the toolbar or History menu, then send to fixture URLs
    with synthetic query tokens. Check that disk history contains metadata only. A
    marked secret anywhere in a collection suppresses its entire endpoint.
    Clear History and confirm the file's entries array is empty.
@@ -572,7 +577,7 @@ The GUI tests also capture `build/history-debug-history.png` and
 `build/history-release-history.png` for the new dialog. These images contain
 only synthetic loopback data and remain ignored build artifacts.
 
-To review manually, enable recording in the collection's History tab, switch to
+To review manually, enable Record History on the toolbar or History menu, switch to
 Request and send a request, then return to History. Click its row and inspect
 the request and response detail tabs. Change collection variables and edit the
 current request. Resend should use the original sent values without changing
