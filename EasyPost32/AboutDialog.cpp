@@ -40,12 +40,12 @@ END_MESSAGE_MAP()
 BOOL CAboutDialog::OnInitDialog()
 {
     CDialog::OnInitDialog();
-    m_titleFont.CreatePointFont(140, L"Segoe UI Semibold");
+    m_titleFont.CreatePointFont(120, L"Segoe UI Semibold");
     m_creditFont.CreatePointFont(80, L"Segoe UI");
     GetDlgItem(IDC_ABOUT_TITLE)->SetFont(&m_titleFont);
     GetDlgItem(IDC_ABOUT_CREDIT)->SetFont(&m_creditFont);
 
-    const int iconSize = MulDiv(128, static_cast<int>(GetDpiForWindow(m_hWnd)), 96);
+    const int iconSize = MulDiv(96, static_cast<int>(GetDpiForWindow(m_hWnd)), 96);
     m_icon = static_cast<HICON>(LoadImage(AfxGetResourceHandle(), MAKEINTRESOURCE(IDI_EASYPOST32),
         IMAGE_ICON, iconSize, iconSize, 0));
     if (!m_icon) AfxThrowResourceException();
