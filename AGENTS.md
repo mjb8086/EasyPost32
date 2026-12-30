@@ -76,6 +76,7 @@ Implement the slice the user requests from `SPEC.md`, in sequence:
 - No fake HTTP response or mock data presented as a real request result.
 - No entire-project rewrite because a narrow feature is awkward to implement.
 - No implementation across multiple slices in one task unless the user explicitly requests it.
+- Don't repeat any indication of state; e.g. it is overdoing it to say 'WARNING: TLS Verificaiton is Disabled!' beside an unticked box that already indicates the same. This is a utility intended for professionals who are willing to take appropriate decisions whilst testing and developing softare.
 
 ## Done means
 

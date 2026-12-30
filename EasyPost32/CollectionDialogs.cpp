@@ -272,7 +272,6 @@ void CCollectionHistoryView::ShowDetails()
     if (response.error) summary += " | Transport error: " + response.error->message;
     summary += "\r\n" + std::to_string(response.elapsed.count()) + " ms | received " + std::to_string(response.downloadedBytes) +
         " bytes | sent " + std::to_string(response.uploadedBytes) + " bytes";
-    if (!details.request.verifyTls) summary += " | WARNING: TLS validation DISABLED for this request and its resend.";
     SetDlgItemText(IDC_HISTORY_SUMMARY, FromUtf8(summary));
     std::string source;
     switch (m_tabs.GetCurSel())

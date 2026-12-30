@@ -108,8 +108,7 @@ void CRequestEditor::UpdateActions()
     GetDlgItem(IDC_REQUEST_SEND)->EnableWindow(!run.Pending() && !document->CurrentRequest().url.empty());
     GetDlgItem(IDC_REQUEST_CANCEL)->EnableWindow(run.Pending() && !run.cancelling);
     GetDlgItem(IDC_VERIFY_TLS)->EnableWindow(hasRequest && !run.Pending());
-    SetDlgItemText(IDC_VERIFY_TLS, !hasRequest || document->CurrentRequest().verifyTls ?
-        L"&Verify TLS" : L"&Verify TLS (WARNING: TLS verification is DISABLED)");
+    SetDlgItemText(IDC_VERIFY_TLS, L"&Verify TLS ");
     if (auto* frame = static_cast<CMainFrame*>(AfxGetMainWnd())) frame->RefreshStatus();
 }
 
