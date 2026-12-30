@@ -15,6 +15,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AboutDialog.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="framework.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -42,6 +43,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AboutDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="EasyPost32.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -60,6 +62,10 @@
     <ResourceCompile Include="EasyPost32.rc">
       <Filter>Resource Files</Filter>
     </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="..\RELEASE_NOTES.txt"><Filter>Resource Files</Filter></Text>
+    <Text Include="..\LICENSE"><Filter>Resource Files</Filter></Text>
   </ItemGroup>
   <ItemGroup>
     <Image Include="collection_1.ico">

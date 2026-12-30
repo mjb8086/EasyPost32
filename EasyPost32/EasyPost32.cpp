@@ -6,6 +6,7 @@
 #include "RequestEditor.h"
 #include "Core/Interop.h"
 #include "BodyEditor.h"
+#include "AboutDialog.h"
 #include <afxdlgs.h>
 
 BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
@@ -69,7 +70,7 @@ BOOL CCollectionDocManager::DoPromptFileName(CString& fileName, UINT title, DWOR
 
 BOOL CEasyPost32App::InitInstance()
 {
-    INITCOMMONCONTROLSEX controls{ sizeof(controls), ICC_WIN95_CLASSES };
+    INITCOMMONCONTROLSEX controls{ sizeof(controls), ICC_WIN95_CLASSES | ICC_LINK_CLASS };
     if (!InitCommonControlsEx(&controls) || !CWinApp::InitInstance())
         return FALSE;
 
@@ -102,7 +103,7 @@ BOOL CEasyPost32App::InitInstance()
 
 void CEasyPost32App::OnAppAbout()
 {
-    CDialog about(IDD_ABOUTBOX);
+    CAboutDialog about;
     about.DoModal();
 }
 

@@ -15,6 +15,15 @@ separator and Cascade, followed by a **Record History** toggle. Hover over a but
 Save applies to the active collection, prompting for a path when it is new.
 One collection opens at startup; Ctrl+N creates another.
 
+**Help > About EasyPost32** shows the postbox icon, Software4Casuals attribution,
+project website link, and separate read-only **Release Notes** and **GPLv3 Licence**
+tabs. The smaller author credit reads "MADE WITH MELLOW ENTHUSIASM BY MJB".
+The repository-root `RELEASE_NOTES.txt` (UTF-8) and existing `LICENSE` are compiled
+directly into the executable as resources. Edit the text and build normally to
+update About; neither file is needed alongside the shipped executable. Opening
+About works offline; activating the website link opens the default browser.
+Run `powershell -NoProfile -File tests\SmokeMdi.ps1 -AboutOnly` for focused checks.
+
 Each collection starts with two requests with empty URLs/bodies and a default
 `Content-Type: application/json` header. Edit GET, POST, PUT, PATCH,
 DELETE, HEAD or OPTIONS, a URL, ordered header lines, and a raw multiline body.

@@ -1,0 +1,32 @@
+EasyPost32 - Release Notes
+
+Unreleased
+
+Recent changes
+
+- History recording is now a global session setting, available on the toolbar
+  and in the History menu. It starts off on each launch.
+- Turning recording off disables History in every collection window and returns
+  open History pages to Request. Existing entries remain available when enabled
+  again. Pending collection sends are not recorded after disabling, and pending
+  history resends are cancelled.
+- The expanded About dialog includes release notes, the GPLv3 licence, and a
+  link to the EasyPost32 website. Its text is embedded when the app is built.
+
+Current features
+
+- Native Windows MDI interface with independent collection windows.
+- Background HTTP requests using libcurl, cancellation, and TLS validation
+  enabled by default. HTTP responses and transport errors are shown separately.
+- Exact raw request bodies, JSON/XML syntax colouring, explicit JSON formatting,
+  and read-only Raw/Pretty response views.
+- Local, versioned .dp32.json collections, folders, collection variables, and
+  session-only secret variable values that are omitted when saving.
+- Separate history for each collection: sanitized metadata on disk and bounded
+  request/response snapshots in session memory.
+- Import/export of the documented Postman v2.1 JSON subset, plus OpenAPI 3.0/3.1
+  JSON import with compatibility reports. Imported scripts are never executed
+  and external references are never fetched.
+- No account, telemetry, cloud workspace, or startup network connection.
+
+See README.md and docs/Interoperability.md for supported behavior and limitations.

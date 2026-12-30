@@ -10,6 +10,15 @@
 #define IDB_CASCADE               137
 #define IDB_OPEN_COLLECTION       138
 #define IDB_SAVE_COLLECTION       139
+#define IDR_RELEASE_NOTES         140
+#define IDR_GPL_LICENCE           141
+#define IDC_ABOUT_ICON            1224
+#define IDC_ABOUT_TITLE           1225
+#define IDC_ABOUT_WEBSITE         1226
+#define IDC_ABOUT_CREDIT          1227
+#define IDC_ABOUT_TABS            1228
+#define IDC_ABOUT_RELEASE_NOTES   1229
+#define IDC_ABOUT_LICENCE         1230
 #define IDD_REQUEST_EDITOR        130
 #define IDD_RESPONSE_VIEW         131
 #define ID_REQUEST_SEND           32771
@@ -92,9 +101,9 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 
-#define _APS_NEXT_RESOURCE_VALUE	140
+#define _APS_NEXT_RESOURCE_VALUE	142
 #define _APS_NEXT_COMMAND_VALUE		32788
-#define _APS_NEXT_CONTROL_VALUE		1224
+#define _APS_NEXT_CONTROL_VALUE		1231
 #define _APS_NEXT_SYMED_VALUE		110
 #endif
 #endif
