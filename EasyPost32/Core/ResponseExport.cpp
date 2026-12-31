@@ -1,6 +1,7 @@
 #include "ResponseExport.h"
 #include "Collection.h"
 #include "BodyText.h"
+#include "Options.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <cctype>
@@ -155,7 +156,7 @@ std::string ExportResponseHar(const HttpResponse& response)
         entry["_error"] = response.error->message;
         entry["_incomplete"] = true;
     }
-    return ordered_json{ {"log", { {"version", "1.2"}, {"creator", { {"name", "EasyPost32"}, {"version", "development"} }},
+    return ordered_json{ {"log", { {"version", "1.2"}, {"creator", { {"name", "EasyPost32"}, {"version", AppVersion()} }},
         {"entries", ordered_json::array({std::move(entry)})} }} }.dump(2, ' ', false, ordered_json::error_handler_t::replace) + '\n';
 }
 }

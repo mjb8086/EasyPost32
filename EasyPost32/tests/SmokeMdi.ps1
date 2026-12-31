@@ -9,6 +9,7 @@ param(
     [switch]$TreeRenameOnly,
     [switch]$RecentOnly,
     [switch]$BodyToolsOnly,
+    [switch]$OptionsOnly,
     [string]$Screenshot,
     [string]$HttpBase,
     [string]$TlsBase,
@@ -381,6 +382,14 @@ try {
     Assert-Check ($main -ne [IntPtr]::Zero -and $client -ne [IntPtr]::Zero) 'Native MDI frame launches'
     Assert-Check ([MdiSmokeNative]::Text($main).Contains('EasyPost32')) 'Application title is EasyPost32'
     Assert-Check (@([MdiSmokeNative]::Children($client)).Count -eq 1) 'One collection opens at startup'
+    if ($OptionsOnly) {
+        . (Join-Path $PSScriptRoot 'OptionsChecks.ps1')
+        Test-AppOptions -Main $main -Executable $Executable -HttpBase $HttpBase -Screenshot $Screenshot
+        Invoke-CommandId 0xE141
+        Assert-Check ($app.WaitForExit(5000) -and $app.ExitCode -eq 0) 'Application exits normally after Options checks'
+        Write-Output "$script:checkCount GUI checks passed"
+        return
+    }
     if ($BodyToolsOnly) {
         . (Join-Path $PSScriptRoot 'BodyToolsChecks.ps1')
         Test-BodyTools -Main $main

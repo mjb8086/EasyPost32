@@ -73,6 +73,10 @@ BEGIN
     BEGIN
         MENUITEM "&Record History", ID_RECORD_HISTORY
     END
+    POPUP "&Tools"
+    BEGIN
+        MENUITEM "&Options...", ID_APP_OPTIONS
+    END
     POPUP "&Window"
     BEGIN
         MENUITEM "&Cascade", ID_WINDOW_CASCADE
@@ -135,6 +139,10 @@ BEGIN
             MENUITEM "Export &HAR...", ID_RESPONSE_EXPORT_HAR
         END
     END
+    POPUP "&Tools"
+    BEGIN
+        MENUITEM "&Options...", ID_APP_OPTIONS
+    END
     POPUP "&Window"
     BEGIN
         MENUITEM "&Cascade", ID_WINDOW_CASCADE
@@ -173,6 +181,21 @@ END
 //
 // Dialog
 //
+
+IDD_OPTIONS DIALOGEX 0, 0, 430, 140
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "EasyPost32 Options"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "User-Agent &preset", IDC_STATIC, 10, 10, 400, 12
+    COMBOBOX IDC_OPTIONS_PRESET, 10, 24, 410, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "&User-Agent string", IDC_STATIC, 10, 49, 400, 12
+    EDITTEXT IDC_OPTIONS_USER_AGENT, 10, 63, 410, 18, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT "Applies to new sends in every collection. An explicit User-Agent header in a request takes priority.", IDC_STATIC, 10, 88, 410, 24
+    DEFPUSHBUTTON "OK", IDOK, 238, 114, 56, 16
+    PUSHBUTTON "Cancel", IDCANCEL, 301, 114, 56, 16
+    PUSHBUTTON "&Apply", IDC_OPTIONS_APPLY, 364, 114, 56, 16
+END
 
 IDD_COMPATIBILITY DIALOGEX 0, 0, 470, 300
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
@@ -359,6 +382,7 @@ BEGIN
    ID_LOCAL_HISTORY    "Show history for the active collection\nCollection History"
    ID_APP_EXIT         "Exit EasyPost32"
    ID_APP_ABOUT        "About EasyPost32"
+   ID_APP_OPTIONS      "Configure EasyPost32 for all collections\nOptions"
    ID_WINDOW_CASCADE   "Arrange collection windows in a cascade\nCascade"
    ID_WINDOW_TILE_HORZ "Tile collection windows horizontally"
    ID_WINDOW_TILE_VERT "Tile collection windows vertically"

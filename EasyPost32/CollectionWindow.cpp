@@ -53,6 +53,12 @@ void CCollectionDoc::Send()
     {
         try
         {
+            if (easypost::ApplyUserAgent(request, theApp.Options().userAgent))
+            {
+                // History Resend must keep the effective agent from this Send.
+                if (!resolved.headersText.empty() && !resolved.headersText.ends_with('\n')) resolved.headersText += "\r\n";
+                resolved.headersText += "User-Agent: " + theApp.Options().userAgent;
+            }
             easypost::HttpOptions options;
             options.verifyTls = CurrentRequest().verifyTls;
             // Retain detailed history only while global recording is enabled.

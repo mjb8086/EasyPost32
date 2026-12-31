@@ -154,6 +154,7 @@
   <ItemGroup>
     <ClInclude Include="EasyPost32.h" />
     <ClInclude Include="AboutDialog.h" />
+    <ClInclude Include="OptionsDialog.h" />
     <ClInclude Include="CollectionWindow.h" />
     <ClInclude Include="RequestDraft.h" />
     <ClInclude Include="RequestEditor.h" />
@@ -168,6 +169,7 @@
   <ItemGroup>
     <ClCompile Include="EasyPost32.cpp" />
     <ClCompile Include="AboutDialog.cpp" />
+    <ClCompile Include="OptionsDialog.cpp" />
     <ClCompile Include="CollectionWindow.cpp" />
     <ClCompile Include="CollectionPane.cpp" />
     <ClCompile Include="RequestEditor.cpp" />

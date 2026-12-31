@@ -4,6 +4,9 @@ Unreleased
 
 Recent changes
 
+- Tools > Options provides editable User-Agent presets for all collections.
+  Settings are saved locally in AppData options.json. EasyPost32 defaults to
+  a version derived from the build; explicit request headers take priority.
 - Response bodies now have a Go to line field and button alongside Raw/Pretty.
   Enter jumps to the numbered line in the displayed read-only text.
 - Request > Response exports the selected response's captured body bytes,

@@ -7,6 +7,7 @@
 #include "Core/Interop.h"
 #include "BodyEditor.h"
 #include "AboutDialog.h"
+#include "OptionsDialog.h"
 #include <afxdlgs.h>
 #include <afxadv.h>
 
@@ -17,6 +18,7 @@ BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
     ON_COMMAND(ID_EXPORT_POSTMAN, &CEasyPost32App::OnExportPostman)
     ON_UPDATE_COMMAND_UI(ID_EXPORT_POSTMAN, &CEasyPost32App::OnUpdateExport)
     ON_COMMAND(ID_APP_ABOUT, &CEasyPost32App::OnAppAbout)
+    ON_COMMAND(ID_APP_OPTIONS, &CEasyPost32App::OnOptions)
     ON_COMMAND(ID_RECORD_HISTORY, &CEasyPost32App::OnRecordHistory)
     ON_UPDATE_COMMAND_UI(ID_RECORD_HISTORY, &CEasyPost32App::OnUpdateRecordHistory)
     ON_COMMAND_RANGE(ID_FILE_MRU_FILE1, ID_FILE_MRU_FILE16, &CEasyPost32App::OnOpenRecentCollection)
@@ -24,6 +26,13 @@ BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
 END_MESSAGE_MAP()
 
 CEasyPost32App theApp;
+
+void CEasyPost32App::OnOptions() { COptionsDialog dialog; dialog.DoModal(); }
+void CEasyPost32App::ApplyOptions(const easypost::AppOptions& options)
+{
+    easypost::SaveOptions(m_optionsFile, options);
+    m_options = options;
+}
 
 void CEasyPost32App::AddToRecentFileList(LPCTSTR path)
 {
@@ -157,6 +166,15 @@ BOOL CEasyPost32App::InitInstance()
     }
 
     m_pRecentFileList = new CLocalRecentFiles;
+    bool optionsFailed = false;
+    std::vector<wchar_t> directory(32768);
+    const auto length = GetEnvironmentVariable(L"LOCALAPPDATA", directory.data(), static_cast<DWORD>(directory.size()));
+    if (length && length < directory.size())
+    {
+        m_optionsFile = std::filesystem::path(directory.data()) / L"EasyPost32" / L"options.json";
+        try { m_options = easypost::LoadOptions(m_optionsFile); }
+        catch (const std::exception&) { optionsFailed = true; }
+    }
     // No shell registration, online setup or startup requests.
     m_pDocManager = new CCollectionDocManager;
     auto* collectionTemplate = new CMultiDocTemplate(
@@ -175,6 +193,9 @@ BOOL CEasyPost32App::InitInstance()
     frame->ShowWindow(m_nCmdShow);
     frame->UpdateWindow();
     OnFileNew();
+    if (optionsFailed)
+        static_cast<CCollectionDoc*>(frame->MDIGetActive()->GetActiveDocument())->SetStatusNotice(
+            "Options could not be loaded; using defaults. Open Tools > Options to save new settings.");
     return TRUE;
 }
 

@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AboutDialog.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="OptionsDialog.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="framework.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -44,6 +45,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AboutDialog.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="OptionsDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="EasyPost32.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -3,6 +3,7 @@
 #include "Resource.h"
 #include "Http/HttpJobs.h"
 #include "Core/Storage.h"
+#include "Core/Options.h"
 
 class CEasyPost32App : public CWinApp
 {
@@ -13,9 +14,14 @@ public:
     easypost::HttpJobs httpJobs;
     bool HistoryRecording() const { return m_historyRecording; }
     void SetHistoryRecording(bool enabled);
+    const easypost::AppOptions& Options() const { return m_options; }
+    void ApplyOptions(const easypost::AppOptions& options);
 
 private:
     bool m_historyRecording = true; // Session-wide setting; never saved in collections.
+    easypost::AppOptions m_options;
+    std::filesystem::path m_optionsFile;
+    afx_msg void OnOptions();
     afx_msg void OnRecordHistory();
     afx_msg void OnUpdateRecordHistory(CCmdUI* command);
     afx_msg void OnImport(UINT command);

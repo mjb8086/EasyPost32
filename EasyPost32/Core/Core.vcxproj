@@ -22,7 +22,11 @@
     <ClInclude Include="Interop.h" /><ClCompile Include="Interop.cpp" />
     <ClInclude Include="BodyText.h" /><ClCompile Include="BodyText.cpp" />
     <ClInclude Include="ResponseExport.h" /><ClCompile Include="ResponseExport.cpp" />
+    <ClInclude Include="Options.h" /><ClCompile Include="Options.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="$(VcpkgRoot)scripts\buildsystems\msbuild\vcpkg.targets" />
+  <Target Name="GenerateAppVersion" BeforeTargets="ClCompile">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\scripts\GenerateVersion.ps1&quot; -Output &quot;$(MSBuildThisFileDirectory)..\build\Version.g.h&quot;" />
+  </Target>
 </Project>
