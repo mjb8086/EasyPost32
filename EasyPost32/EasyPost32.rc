@@ -104,6 +104,10 @@ BEGIN
     BEGIN
         MENUITEM "&Send\tCtrl+Enter", ID_REQUEST_SEND
         MENUITEM "&Cancel\tEsc", ID_REQUEST_CANCEL
+    END
+    POPUP "&Collection"
+    BEGIN
+        MENUITEM "Collection &Variables...", ID_COLLECTION_VARIABLES
         MENUITEM SEPARATOR
         MENUITEM "&New Request...", ID_ITEM_NEW_REQUEST
         MENUITEM "New &Folder...", ID_ITEM_NEW_FOLDER
@@ -113,12 +117,7 @@ BEGIN
         MENUITEM "Move &Up", ID_ITEM_MOVE_UP
         MENUITEM "Move Do&wn", ID_ITEM_MOVE_DOWN
         MENUITEM SEPARATOR
-        MENUITEM "Collection &Variables...", ID_COLLECTION_VARIABLES
-    END
-    POPUP "&Collection"
-    BEGIN
         MENUITEM "&Record History", ID_RECORD_HISTORY
-        MENUITEM "&Collection History", ID_LOCAL_HISTORY
     END
     POPUP "&Window"
     BEGIN
