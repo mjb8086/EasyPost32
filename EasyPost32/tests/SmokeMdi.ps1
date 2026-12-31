@@ -51,7 +51,13 @@ public static class MdiSmokeNative
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
-    public static void Key(byte key, byte modifier = 0) {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    public static void Key(IntPtr owner, byte key, byte modifier = 0) {
+        uint expected, foreground;
+        GetWindowThreadProcessId(owner, out expected);
+        GetWindowThreadProcessId(GetForegroundWindow(), out foreground);
+        if (expected == 0 || foreground != expected)
+            throw new Exception("Private GUI instance must have foreground focus for keyboard checks");
         if (modifier != 0) keybd_event(modifier, 0, 0, UIntPtr.Zero);
         keybd_event(key, 0, 0, UIntPtr.Zero);
         keybd_event(key, 0, 2, UIntPtr.Zero);
@@ -131,6 +137,17 @@ public static class MdiSmokeNative
                     throw new Exception("Cannot read GUI table cell");
                 text = Encoding.Unicode.GetString(bytes);
             });
+        return text;
+    }
+    public static string CueText(IntPtr edit) {
+        string text = null;
+        RemoteMessage(edit, remote => new byte[512], (process, remote) => {
+            Send(edit, 0x1502, remote.ToInt64(), 256); // EM_GETCUEBANNER
+            var bytes = new byte[512]; UIntPtr read;
+            if (!ReadProcessMemory(process, remote, bytes, new UIntPtr(512), out read))
+                throw new Exception("Cannot read cue banner");
+            text = Encoding.Unicode.GetString(bytes).TrimEnd('\0');
+        });
         return text;
     }
     public static string TreeText(IntPtr tree, IntPtr item) {

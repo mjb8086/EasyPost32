@@ -67,7 +67,9 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     Assert-Check ([MdiSmokeNative]::GetNextDlgTabItem($form, $url, $false) -eq $send -and [MdiSmokeNative]::GetNextDlgTabItem($form, $tls, $false) -eq $headers) 'Tab order includes Send and TLS before headers'
     $contentType = [MdiSmokeNative]::Control($first, 1010)
     $find = [MdiSmokeNative]::Control($first, 1231)
-    Assert-Check ([MdiSmokeNative]::GetNextDlgTabItem($form, $headers, $false) -eq $contentType -and [MdiSmokeNative]::GetNextDlgTabItem($form, $contentType, $false) -eq $find -and [MdiSmokeNative]::GetNextDlgTabItem($form, $find, $false) -eq $body) 'Tab order includes content type and Find/Replace before raw body when Format is disabled'
+    $goToLine = [MdiSmokeNative]::Control($first, 1232)
+    $goToButton = [MdiSmokeNative]::Control($first, 1233)
+    Assert-Check ([MdiSmokeNative]::GetNextDlgTabItem($form, $headers, $false) -eq $contentType -and [MdiSmokeNative]::GetNextDlgTabItem($form, $contentType, $false) -eq $goToLine -and [MdiSmokeNative]::GetNextDlgTabItem($form, $goToLine, $false) -eq $goToButton -and [MdiSmokeNative]::GetNextDlgTabItem($form, $goToButton, $false) -eq $find -and [MdiSmokeNative]::GetNextDlgTabItem($form, $find, $false) -eq $body) 'Tab order includes content type, Go to and Find/Replace before raw body when Format is disabled'
 
     [MdiSmokeNative]::MoveWindow($first, 10, 10, 1000, 680, $true) | Out-Null
     $large = [MdiSmokeNative]::Bounds($body)
@@ -82,7 +84,7 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     [MdiSmokeNative]::ShowWindow($Main, 5) | Out-Null # SW_SHOW activates this private test instance for keyboard checks.
     [MdiSmokeNative]::Send([MdiSmokeNative]::Client($Main), 0x225, $first.ToInt64(), 0) | Out-Null
     [MdiSmokeNative]::Send($form, 0x28, $method.ToInt64(), 1) | Out-Null # WM_NEXTDLGCTL sets focus in the application's thread.
-    foreach ($expected in @($url, $send, $tls, $headers, $contentType, $find, $body, $responseHeaders, $responseBody, $tree, $method)) {
+    foreach ($expected in @($url, $send, $tls, $headers, $contentType, $goToLine, $goToButton, $find, $body, $responseHeaders, $responseBody, $tree, $method)) {
         $focused = [MdiSmokeNative]::Focus($Main)
         $key = if ($focused -eq $body) { 0x75 } else { 9 } # F6 leaves the source editor; Tab indents.
         [MdiSmokeNative]::PostMessage($focused, 0x100, [IntPtr]$key, [IntPtr]::Zero) | Out-Null

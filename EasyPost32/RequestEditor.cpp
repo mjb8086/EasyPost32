@@ -5,6 +5,7 @@
 #include "ResponseView.h"
 #include "Core/BodyText.h"
 #include <algorithm>
+#include <charconv>
 
 namespace
 {
@@ -49,6 +50,7 @@ BEGIN_MESSAGE_MAP(CRequestEditor, CFormView)
     ON_BN_CLICKED(IDC_FORMAT_JSON, &CRequestEditor::OnFormatJson)
     ON_BN_CLICKED(IDC_BODY_FIND_REPLACE, &CRequestEditor::OnFindReplace)
     ON_REGISTERED_MESSAGE(findReplaceMessage, &CRequestEditor::OnFindReplaceMessage)
+    ON_BN_CLICKED(IDC_BODY_GOTO, &CRequestEditor::OnGoToLine)
     ON_BN_CLICKED(IDC_VERIFY_TLS, &CRequestEditor::OnDraftChanged)
     ON_BN_CLICKED(IDC_REQUEST_SEND, &CRequestEditor::OnSend)
     ON_BN_CLICKED(IDC_REQUEST_CANCEL, &CRequestEditor::OnCancel)
@@ -64,6 +66,7 @@ void CRequestEditor::DoDataExchange(CDataExchange* exchange)
     DDX_Control(exchange, IDC_REQUEST_HEADERS, m_headers);
     DDX_Control(exchange, IDC_REQUEST_BODY, m_body);
     DDX_Control(exchange, IDC_REQUEST_CONTENT_TYPE, m_contentType);
+    DDX_Control(exchange, IDC_BODY_GOTO_LINE, m_goToLine);
 }
 
 void CRequestEditor::OnInitialUpdate()
@@ -74,6 +77,8 @@ void CRequestEditor::OnInitialUpdate()
     m_url.SetLimitText(0);
     m_headers.SetLimitText(0);
     m_body.Initialize(false);
+    m_goToLine.SetLimitText(20);
+    m_goToLine.SetCueBanner(L"go to", TRUE);
     for (const auto* type : { L"application/json", L"text/plain", L"application/xml", L"None / Custom (edit headers)" })
         m_contentType.AddString(type);
     m_sourceFont.CreatePointFont(100, L"Consolas");
@@ -107,7 +112,8 @@ void CRequestEditor::UpdateActions()
 {
     auto* document = static_cast<CCollectionDoc*>(GetDocument());
     const bool hasRequest = document->HasRequest();
-    for (int id : { IDC_REQUEST_METHOD, IDC_REQUEST_URL, IDC_REQUEST_HEADERS, IDC_REQUEST_BODY, IDC_REQUEST_CONTENT_TYPE, IDC_BODY_FIND_REPLACE })
+    for (int id : { IDC_REQUEST_METHOD, IDC_REQUEST_URL, IDC_REQUEST_HEADERS, IDC_REQUEST_BODY, IDC_REQUEST_CONTENT_TYPE,
+        IDC_BODY_FIND_REPLACE, IDC_BODY_GOTO_LINE, IDC_BODY_GOTO })
         GetDlgItem(id)->EnableWindow(hasRequest);
     GetDlgItem(IDC_FORMAT_JSON)->EnableWindow(hasRequest &&
         easypost::RequestBodyType(document->CurrentRequest().headersText) == easypost::BodyType::Json);
@@ -270,6 +276,31 @@ LRESULT CRequestEditor::OnFindReplaceMessage(WPARAM, LPARAM notification)
     return 0;
 }
 
+void CRequestEditor::OnGoToLine()
+{
+    if (!static_cast<CCollectionDoc*>(GetDocument())->HasRequest()) return;
+    CString text;
+    m_goToLine.GetWindowText(text);
+    text.Trim();
+    const auto input = ToUtf8(text);
+    size_t line = 0;
+    const auto parsed = std::from_chars(input.data(), input.data() + input.size(), line);
+    const auto count = static_cast<size_t>(m_body.SendMessage(SCI_GETLINECOUNT));
+    if (parsed.ec != std::errc{} || parsed.ptr != input.data() + input.size() || line < 1 || line > count)
+    {
+        CString notice;
+        notice.Format(L"Enter a line number from 1 to %zu.", count);
+        ShowFormatNotice(notice);
+        m_goToLine.SetFocus();
+        m_goToLine.SetSel(0, -1);
+        return;
+    }
+    m_body.SetFocus();
+    m_body.SendMessage(SCI_GOTOLINE, line - 1);
+    m_body.SendMessage(SCI_SCROLLCARET);
+    ShowFormatNotice(L"");
+}
+
 void CRequestEditor::OnSize(UINT type, int width, int height)
 {
     CFormView::OnSize(type, width, height);
@@ -314,11 +345,17 @@ void CRequestEditor::LayoutEditor()
     const int formatWidth = scale(100), findWidth = scale(110), typeX = margin + scale(68);
     const int formatX = width - margin - formatWidth;
     const int findX = formatX - gap - findWidth;
-    const int bodyY = bodyToolsY + row + scale(4);
+    const int goWidth = scale(62), lineWidth = scale(64);
+    const int goX = findX - gap - goWidth, lineX = goX - gap - lineWidth;
+    const bool wrapTools = lineX - gap - typeX < scale(150);
+    const int toolsY = bodyToolsY + (wrapTools ? row + scale(4) : 0);
+    const int bodyY = toolsY + row + scale(4);
     place(IDC_BODY_LABEL, margin, bodyToolsY + scale(4), scale(65), label);
-    place(IDC_REQUEST_CONTENT_TYPE, typeX, bodyToolsY, findX - gap - typeX, scale(160));
-    place(IDC_BODY_FIND_REPLACE, findX, bodyToolsY, findWidth, row);
-    place(IDC_FORMAT_JSON, formatX, bodyToolsY, formatWidth, row);
+    place(IDC_REQUEST_CONTENT_TYPE, typeX, bodyToolsY, (wrapTools ? width - margin : lineX - gap) - typeX, scale(160));
+    place(IDC_BODY_GOTO_LINE, lineX, toolsY, lineWidth, row);
+    place(IDC_BODY_GOTO, goX, toolsY, goWidth, row);
+    place(IDC_BODY_FIND_REPLACE, findX, toolsY, findWidth, row);
+    place(IDC_FORMAT_JSON, formatX, toolsY, formatWidth, row);
     place(IDC_REQUEST_BODY, margin, bodyY, width - 2 * margin, height - bodyY - margin);
     m_layoutActive = false;
 }
@@ -349,6 +386,9 @@ BOOL CRequestEditor::PreTranslateMessage(MSG* message)
             frame->SendMessage(WM_COMMAND, GetKeyState(VK_SHIFT) < 0 ? ID_COLLECTION_PREV_PANE : ID_COLLECTION_NEXT_PANE);
             return TRUE;
         }
+        if (message->wParam == VK_RETURN &&
+            message->hwnd == m_goToLine.m_hWnd && GetKeyState(VK_CONTROL) >= 0)
+        { OnGoToLine(); return TRUE; }
         if (message->wParam == VK_RETURN &&
             (GetKeyState(VK_CONTROL) < 0 || message->hwnd == m_url.m_hWnd))
         { OnSend(); return TRUE; }
