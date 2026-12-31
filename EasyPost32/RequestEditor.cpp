@@ -77,7 +77,7 @@ void CRequestEditor::OnInitialUpdate()
     m_headers.SetLimitText(0);
     m_body.Initialize(false);
     m_goToLine.SetLimitText(20);
-    m_goToLine.SetCueBanner(L"go to", TRUE);
+    m_goToLine.SetCueBanner(L"Go to", TRUE);
     for (const auto* type : { L"application/json", L"text/plain", L"application/xml", L"None / Custom (edit headers)" })
         m_contentType.AddString(type);
     m_sourceFont.CreatePointFont(100, L"Consolas");
