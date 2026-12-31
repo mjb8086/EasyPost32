@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <afxdlgs.h>
 #include "BodyEditor.h"
 
 // Explicit UTF-8 conversions are confined to the Windows UI boundary.
@@ -24,6 +25,8 @@ protected:
     afx_msg void OnBodyChanged(NMHDR* notification, LRESULT* result);
     afx_msg void OnContentTypeChanged();
     afx_msg void OnFormatJson();
+    afx_msg void OnFindReplace();
+    afx_msg LRESULT OnFindReplaceMessage(WPARAM, LPARAM notification);
     afx_msg void OnSend();
     afx_msg void OnCancel();
     afx_msg void OnTimer(UINT_PTR timer);
@@ -41,6 +44,10 @@ private:
     CEdit m_headers;
     CBodyEditor m_body;
     CFont m_sourceFont;
+    // Modeless MFC common dialogs delete themselves after their HWND is destroyed.
+    CFindReplaceDialog* m_findDialog = nullptr;
+    CString m_findText, m_replaceText;
+    DWORD m_findFlags = FR_DOWN;
     bool m_loading = false;
     bool m_layoutActive = false;
 };

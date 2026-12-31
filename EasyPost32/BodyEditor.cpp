@@ -131,6 +131,57 @@ void CBodyEditor::ReplaceText(const std::string& text)
     SendMessage(SCI_ENDUNDOACTION);
     SendMessage(SCI_GOTOPOS, 0);
 }
+
+LRESULT CBodyEditor::Search(const std::string& text, LRESULT start, LRESULT end, int flags)
+{
+    SendMessage(SCI_SETSEARCHFLAGS, flags);
+    SendMessage(SCI_SETTARGETSTART, start);
+    SendMessage(SCI_SETTARGETEND, end);
+    return SendMessage(SCI_SEARCHINTARGET, text.size(), reinterpret_cast<LPARAM>(text.data()));
+}
+
+bool CBodyEditor::FindNext(const std::string& text, int flags)
+{
+    if (text.empty()) return false;
+    const auto start = SendMessage(SCI_GETSELECTIONEND);
+    const auto length = SendMessage(SCI_GETTEXTLENGTH);
+    // Wrap once, including the current occurrence when it is the only match.
+    if (Search(text, start, length, flags) < 0 && Search(text, 0, length, flags) < 0)
+        return false;
+    SendMessage(SCI_SETSEL, SendMessage(SCI_GETTARGETSTART), SendMessage(SCI_GETTARGETEND));
+    SendMessage(SCI_SCROLLCARET);
+    return true;
+}
+
+bool CBodyEditor::ReplaceCurrent(const std::string& text, const std::string& replacement, int flags)
+{
+    if (text.empty() || m_readOnly) return false;
+    const auto start = SendMessage(SCI_GETSELECTIONSTART), end = SendMessage(SCI_GETSELECTIONEND);
+    // Replace only a complete matching selection; otherwise the dialog finds next.
+    if (start == end || Search(text, start, end, flags) != start || SendMessage(SCI_GETTARGETEND) != end)
+        return false;
+    SendMessage(SCI_REPLACETARGET, replacement.size(), reinterpret_cast<LPARAM>(replacement.data()));
+    SendMessage(SCI_SETSEL, start + replacement.size(), start + replacement.size());
+    return true;
+}
+
+size_t CBodyEditor::ReplaceAll(const std::string& text, const std::string& replacement, int flags)
+{
+    if (text.empty() || m_readOnly) return 0;
+    size_t count = 0;
+    LRESULT start = 0;
+    SendMessage(SCI_BEGINUNDOACTION);
+    while (Search(text, start, SendMessage(SCI_GETTEXTLENGTH), flags) >= 0)
+    {
+        const auto position = SendMessage(SCI_GETTARGETSTART);
+        SendMessage(SCI_REPLACETARGET, replacement.size(), reinterpret_cast<LPARAM>(replacement.data()));
+        start = position + static_cast<LRESULT>(replacement.size());
+        ++count;
+    }
+    SendMessage(SCI_ENDUNDOACTION);
+    return count;
+}
+
 void CBodyEditor::SetBodyType(easypost::BodyType type)
 {
     using enum easypost::BodyType;

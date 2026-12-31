@@ -37,4 +37,57 @@ function Test-BodyTools([IntPtr]$Main) {
     [MdiSmokeNative]::Key(0x75)
     Start-Sleep -Milliseconds 150
     Assert-Check ([MdiSmokeNative]::Focus($Main) -eq [MdiSmokeNative]::Control($child, 1008)) 'F6 leaves the body for the response pane'
+
+    $findButton = [MdiSmokeNative]::Control($child, 1231)
+    $formatButton = [MdiSmokeNative]::Control($child, 1011)
+    Assert-Check ([MdiSmokeNative]::Bounds($findButton).Right -lt [MdiSmokeNative]::Bounds($formatButton).Left) 'Find/Replace sits immediately left of Format JSON'
+    [MdiSmokeNative]::ReplaceText($body, 'cat scatter CAT cat')
+    [MdiSmokeNative]::Send($form, 0x28, $body.ToInt64(), 1) | Out-Null
+    [MdiSmokeNative]::Send($body, 2160, 0, 0) | Out-Null
+    [MdiSmokeNative]::Key(0x46, 0x11) # Ctrl+F
+    Start-Sleep -Milliseconds 200
+    $dialog = [MdiSmokeNative]::Dialog($app.Id)
+    Assert-Check ($dialog -ne [IntPtr]::Zero -and [MdiSmokeNative]::Control($dialog, 1153) -ne [IntPtr]::Zero) 'Ctrl+F opens the native modeless Find/Replace dialog'
+    $findText = [MdiSmokeNative]::Control($dialog, 1152)
+    $replaceText = [MdiSmokeNative]::Control($dialog, 1153)
+    [MdiSmokeNative]::ReplaceText($findText, 'cat')
+    [MdiSmokeNative]::ReplaceText($replaceText, 'dog')
+    [MdiSmokeNative]::Send($dialog, 0x111, 1, 0) | Out-Null # Find Next
+    Assert-Check ([MdiSmokeNative]::Send($body, 2143, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::Send($body, 2145, 0, 0).ToInt64() -eq 3) 'Find Next selects a match without modifying the body'
+    [MdiSmokeNative]::Send($dialog, 0x111, 1024, 0) | Out-Null # Replace
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq 'dog scatter CAT cat') 'Replace changes the selected match'
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($dialog, 1040), 0xF1, 1, 0) | Out-Null # Whole word
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($dialog, 1041), 0xF1, 1, 0) | Out-Null # Match case
+    [MdiSmokeNative]::Send($body, 2160, 0, 0) | Out-Null
+    [MdiSmokeNative]::Send($dialog, 0x111, 1, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Send($body, 2143, 0, 0).ToInt64() -eq 16) 'Whole-word and case options skip substrings and different case'
+    [MdiSmokeNative]::Send($dialog, 0x111, 1, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::Send($body, 2143, 0, 0).ToInt64() -eq 16) 'Find Next wraps back to the only matching occurrence'
+    [MdiSmokeNative]::Send($body, 2160, 0, 3) | Out-Null # Select unrelated text.
+    [MdiSmokeNative]::Send($dialog, 0x111, 1024, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq 'dog scatter CAT cat') 'Replace finds next instead of overwriting an unrelated selection'
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($dialog, 1041), 0xF1, 0, 0) | Out-Null
+    [MdiSmokeNative]::ReplaceText($replaceText, 'catcat')
+    [MdiSmokeNative]::Send($dialog, 0x111, 1025, 0) | Out-Null # Replace All
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq 'dog scatter catcat catcat') 'Replace All respects whole words and does not reprocess replacement text'
+    [MdiSmokeNative]::Send($body, 2176, 0, 0) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq 'dog scatter CAT cat') 'One undo restores every Replace All change'
+    $unicode = 'caf' + [char]0xE9
+    [MdiSmokeNative]::ReplaceText($body, "$unicode $unicode")
+    [MdiSmokeNative]::ReplaceText($findText, $unicode)
+    [MdiSmokeNative]::ReplaceText($replaceText, ([char]0x65E5).ToString())
+    [MdiSmokeNative]::Send($dialog, 0x111, 1025, 0) | Out-Null
+    $expectedUnicode = ([char]0x65E5).ToString() + ' ' + [char]0x65E5
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq $expectedUnicode) 'Find/Replace handles Unicode with different UTF-8 byte lengths'
+    [MdiSmokeNative]::Send($dialog, 0x111, 2, 0) | Out-Null
+    Assert-Check (-not [MdiSmokeNative]::IsWindow($dialog)) 'The modeless Find/Replace dialog closes normally'
+    [MdiSmokeNative]::Send($findButton, 0xF5, 0, 0) | Out-Null # BM_CLICK
+    $dialog = [MdiSmokeNative]::Dialog($app.Id)
+    Assert-Check ($dialog -ne [IntPtr]::Zero -and [MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($dialog, 1152)) -ceq $unicode) 'The Find/Replace button reopens the dialog with the previous search'
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $second.ToInt64()) | Out-Null
+    [MdiSmokeNative]::Send($tree, 0x110B, 9, $first.ToInt64()) | Out-Null
+    Assert-Check ([MdiSmokeNative]::ControlText($body) -ceq $expectedUnicode) 'Replacement edits persist across request selection changes'
+    # Leave the modeless dialog open: closing the owning collection must destroy it.
+    Invoke-CommandId 0xE102
+    Assert-Check (-not [MdiSmokeNative]::IsWindow($dialog)) 'Closing the collection also destroys its Find/Replace dialog'
 }

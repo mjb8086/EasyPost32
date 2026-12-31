@@ -6,6 +6,11 @@
 #include "Core/BodyText.h"
 #include <algorithm>
 
+namespace
+{
+const UINT findReplaceMessage = RegisterWindowMessage(FINDMSGSTRING);
+}
+
 CString FromUtf8(const std::string& text)
 {
     if (text.empty())
@@ -42,6 +47,8 @@ BEGIN_MESSAGE_MAP(CRequestEditor, CFormView)
     ON_NOTIFY(SCN_MODIFIED, IDC_REQUEST_BODY, &CRequestEditor::OnBodyChanged)
     ON_CBN_SELCHANGE(IDC_REQUEST_CONTENT_TYPE, &CRequestEditor::OnContentTypeChanged)
     ON_BN_CLICKED(IDC_FORMAT_JSON, &CRequestEditor::OnFormatJson)
+    ON_BN_CLICKED(IDC_BODY_FIND_REPLACE, &CRequestEditor::OnFindReplace)
+    ON_REGISTERED_MESSAGE(findReplaceMessage, &CRequestEditor::OnFindReplaceMessage)
     ON_BN_CLICKED(IDC_VERIFY_TLS, &CRequestEditor::OnDraftChanged)
     ON_BN_CLICKED(IDC_REQUEST_SEND, &CRequestEditor::OnSend)
     ON_BN_CLICKED(IDC_REQUEST_CANCEL, &CRequestEditor::OnCancel)
@@ -100,7 +107,7 @@ void CRequestEditor::UpdateActions()
 {
     auto* document = static_cast<CCollectionDoc*>(GetDocument());
     const bool hasRequest = document->HasRequest();
-    for (int id : { IDC_REQUEST_METHOD, IDC_REQUEST_URL, IDC_REQUEST_HEADERS, IDC_REQUEST_BODY, IDC_REQUEST_CONTENT_TYPE })
+    for (int id : { IDC_REQUEST_METHOD, IDC_REQUEST_URL, IDC_REQUEST_HEADERS, IDC_REQUEST_BODY, IDC_REQUEST_CONTENT_TYPE, IDC_BODY_FIND_REPLACE })
         GetDlgItem(id)->EnableWindow(hasRequest);
     GetDlgItem(IDC_FORMAT_JSON)->EnableWindow(hasRequest &&
         easypost::RequestBodyType(document->CurrentRequest().headersText) == easypost::BodyType::Json);
@@ -122,6 +129,12 @@ void CRequestEditor::OnTimer(UINT_PTR timer)
 void CRequestEditor::OnDestroy()
 {
     KillTimer(1);
+    if (m_findDialog)
+    {
+        auto* dialog = m_findDialog;
+        m_findDialog = nullptr;
+        dialog->DestroyWindow();
+    }
     CFormView::OnDestroy();
 }
 
@@ -202,6 +215,61 @@ void CRequestEditor::ShowFormatNotice(const CString& text)
     static_cast<CCollectionDoc*>(GetDocument())->SetStatusNotice(ToUtf8(text));
 }
 
+void CRequestEditor::OnFindReplace()
+{
+    if (!static_cast<CCollectionDoc*>(GetDocument())->HasRequest()) return;
+    if (m_findDialog)
+    {
+        m_findDialog->SetForegroundWindow();
+        return;
+    }
+    const auto start = m_body.SendMessage(SCI_GETSELECTIONSTART), end = m_body.SendMessage(SCI_GETSELECTIONEND);
+    if (end > start && end - start <= 512)
+    {
+        const auto selection = FromUtf8(m_body.Text().substr(static_cast<size_t>(start), static_cast<size_t>(end - start)));
+        if (selection.FindOneOf(L"\r\n") < 0) m_findText = selection;
+    }
+    m_findDialog = new CFindReplaceDialog;
+    if (!m_findDialog->Create(FALSE, m_findText, m_replaceText, m_findFlags, this))
+    {
+        m_findDialog = nullptr; // Create failure also deletes the MFC dialog.
+        ShowFormatNotice(L"Could not open Find/Replace.");
+    }
+}
+
+LRESULT CRequestEditor::OnFindReplaceMessage(WPARAM, LPARAM notification)
+{
+    auto* dialog = CFindReplaceDialog::GetNotifier(notification);
+    if (dialog->IsTerminating())
+    {
+        m_findDialog = nullptr;
+        return 0;
+    }
+    if (!static_cast<CCollectionDoc*>(GetDocument())->HasRequest()) return 0;
+    m_findText = dialog->GetFindString();
+    m_replaceText = dialog->GetReplaceString();
+    m_findFlags = FR_DOWN | (dialog->MatchCase() ? FR_MATCHCASE : 0) | (dialog->MatchWholeWord() ? FR_WHOLEWORD : 0);
+    const auto text = ToUtf8(m_findText), replacement = ToUtf8(m_replaceText);
+    if (text.empty()) return 0;
+    const int flags = (dialog->MatchCase() ? SCFIND_MATCHCASE : 0) | (dialog->MatchWholeWord() ? SCFIND_WHOLEWORD : 0);
+    if (dialog->ReplaceAll())
+    {
+        m_loading = true;
+        const auto count = m_body.ReplaceAll(text, replacement, flags);
+        m_loading = false;
+        OnDraftChanged();
+        CString notice;
+        notice.Format(L"Replaced %zu occurrence(s).", count);
+        ShowFormatNotice(notice);
+    }
+    else
+    {
+        if (dialog->ReplaceCurrent()) m_body.ReplaceCurrent(text, replacement, flags);
+        ShowFormatNotice(m_body.FindNext(text, flags) ? L"" : L"Text not found in request body.");
+    }
+    return 0;
+}
+
 void CRequestEditor::OnSize(UINT type, int width, int height)
 {
     CFormView::OnSize(type, width, height);
@@ -243,11 +311,13 @@ void CRequestEditor::LayoutEditor()
     place(IDC_HEADERS_LABEL, margin, headersY - label, width - 2 * margin, label);
     place(IDC_REQUEST_HEADERS, margin, headersY, width - 2 * margin, headersHeight);
     const int bodyToolsY = headersY + headersHeight + gap;
-    const int formatWidth = scale(100), typeX = margin + scale(68);
+    const int formatWidth = scale(100), findWidth = scale(110), typeX = margin + scale(68);
     const int formatX = width - margin - formatWidth;
+    const int findX = formatX - gap - findWidth;
     const int bodyY = bodyToolsY + row + scale(4);
     place(IDC_BODY_LABEL, margin, bodyToolsY + scale(4), scale(65), label);
-    place(IDC_REQUEST_CONTENT_TYPE, typeX, bodyToolsY, formatX - gap - typeX, scale(160));
+    place(IDC_REQUEST_CONTENT_TYPE, typeX, bodyToolsY, findX - gap - typeX, scale(160));
+    place(IDC_BODY_FIND_REPLACE, findX, bodyToolsY, findWidth, row);
     place(IDC_FORMAT_JSON, formatX, bodyToolsY, formatWidth, row);
     place(IDC_REQUEST_BODY, margin, bodyY, width - 2 * margin, height - bodyY - margin);
     m_layoutActive = false;
@@ -268,6 +338,8 @@ BOOL CRequestEditor::PreTranslateMessage(MSG* message)
     // before CFormView's dialog translation can consume them.
     if (message->message == WM_KEYDOWN)
     {
+        if (message->wParam == 'F' && GetKeyState(VK_CONTROL) < 0)
+        { OnFindReplace(); return TRUE; }
         if (message->wParam == VK_F6 && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0)
         {
             // A tree selection can leave the frame's active view on the tree

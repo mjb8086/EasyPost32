@@ -13,6 +13,9 @@ public:
     void SetText(const std::string& text);
     void ReplaceText(const std::string& text);
     void SetBodyType(easypost::BodyType type);
+    bool FindNext(const std::string& text, int flags);
+    bool ReplaceCurrent(const std::string& text, const std::string& replacement, int flags);
+    size_t ReplaceAll(const std::string& text, const std::string& replacement, int flags);
 protected:
     LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
     afx_msg BOOL OnTextModified(NMHDR* notification, LRESULT* result);
@@ -21,6 +24,7 @@ protected:
 private:
     void StyleLineNumbers();
     void UpdateLineNumberWidth();
+    LRESULT Search(const std::string& text, LRESULT start, LRESULT end, int flags);
     easypost::BodyType m_type = easypost::BodyType::Plain;
     bool m_readOnly = false;
 };
