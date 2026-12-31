@@ -20,6 +20,18 @@ namespace
 struct FileCloser { void operator()(void* handle) const { CloseHandle(handle); } };
 using File = std::unique_ptr<void, FileCloser>;
 void Require(bool success, const char* error) { if (!success) throw std::runtime_error(error); }
+void ValidateRecentFiles(const std::vector<std::string>& files)
+{
+    Require(files.size() <= RecentFileLimit, "Too many recent collection files.");
+    for (const auto& file : files)
+    {
+        Require(!file.empty() && file.find_first_of("\r\n\0", 0, 3) == file.npos,
+            "Invalid recent collection path.");
+        const auto path = std::filesystem::path(std::u8string(file.begin(), file.end()));
+        Require(path.is_absolute() && path.native().size() < MAX_PATH,
+            "Unsupported recent collection path.");
+    }
+}
 void ValidateHistory(const HistoryEntry& entry)
 {
     static const std::set<std::string> methods{ "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS" };
@@ -109,6 +121,23 @@ void WriteTextAtomic(const std::filesystem::path& path, const std::string& text)
     }
 }
 Collection LoadCollection(const std::filesystem::path& path) { return DecodeCollection(ReadTextFile(path)); }
+std::vector<std::string> LoadRecentFiles(const std::filesystem::path& path)
+{
+    if (!std::filesystem::exists(path)) return {};
+    const auto root = nlohmann::json::parse(ReadTextFile(path, 32 * 1024));
+    Require(root.at("format") == "EasyPost32.recentFiles" && root.at("version") == 1,
+        "Unsupported recent collections format.");
+    auto files = root.at("files").get<std::vector<std::string>>();
+    ValidateRecentFiles(files);
+    return files;
+}
+void SaveRecentFiles(const std::filesystem::path& path, const std::vector<std::string>& files)
+{
+    ValidateRecentFiles(files);
+    const nlohmann::json root{ {"format", "EasyPost32.recentFiles"}, {"version", 1}, {"files", files} };
+    std::filesystem::create_directories(path.parent_path());
+    WriteTextAtomic(path, root.dump(2) + "\n");
+}
 RequestDraft DuplicateHistoryRequest(const HistoryDetails& details, const std::vector<Variable>& variables)
 {
     auto draft = ResolveDraft(details.original.value_or(details.request), variables);

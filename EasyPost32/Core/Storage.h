@@ -11,6 +11,9 @@ std::string ReadTextFile(const std::filesystem::path& path, size_t maxBytes = 32
 void WriteTextAtomic(const std::filesystem::path& path, const std::string& text);
 Collection LoadCollection(const std::filesystem::path& path);
 void SaveCollection(const std::filesystem::path& path, const Collection& collection);
+inline constexpr size_t RecentFileLimit = 8;
+std::vector<std::string> LoadRecentFiles(const std::filesystem::path& path);
+void SaveRecentFiles(const std::filesystem::path& path, const std::vector<std::string>& files);
 
 struct HistoryDetails
 {

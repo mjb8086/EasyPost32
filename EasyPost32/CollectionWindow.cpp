@@ -353,7 +353,7 @@ BOOL CCollectionDoc::DoSave(LPCTSTR path, BOOL replace)
     }
     CWaitCursor wait;
     if (!OnSaveDocument(destination)) return FALSE;
-    if (replace) SetPathName(destination, FALSE);
+    if (replace) SetPathName(destination);
     return TRUE;
 }
 void CCollectionDoc::EditItem(UINT command)

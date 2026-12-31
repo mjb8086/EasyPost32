@@ -7,6 +7,7 @@ param(
     [switch]$InteropOnly,
     [switch]$TreeDragOnly,
     [switch]$TreeRenameOnly,
+    [switch]$RecentOnly,
     [string]$Screenshot,
     [string]$HttpBase,
     [string]$TlsBase,
@@ -334,6 +335,11 @@ function Invoke-CommandId([int]$Command) {
     [MdiSmokeNative]::Send($script:main, 0x111, $Command, 0) | Out-Null
 }
 
+$smokeStateRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\build'))
+$smokeState = Join-Path $smokeStateRoot ('smoke-state-' + [Guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($smokeState) | Out-Null
+$previousAppData = $env:LOCALAPPDATA
+$env:LOCALAPPDATA = Join-Path $smokeState 'local-app-data'
 $app = Start-Process -FilePath (Resolve-Path -LiteralPath $Executable).Path -WindowStyle Hidden -PassThru
 try {
     $client = [IntPtr]::Zero
@@ -349,6 +355,14 @@ try {
     Assert-Check ($main -ne [IntPtr]::Zero -and $client -ne [IntPtr]::Zero) 'Native MDI frame launches'
     Assert-Check ([MdiSmokeNative]::Text($main).Contains('EasyPost32')) 'Application title is EasyPost32'
     Assert-Check (@([MdiSmokeNative]::Children($client)).Count -eq 1) 'One collection opens at startup'
+    if ($RecentOnly) {
+        . (Join-Path $PSScriptRoot 'RecentFileChecks.ps1')
+        Test-RecentFiles -Main $main -WorkDirectory $smokeState -Executable $Executable
+        Invoke-CommandId 0xE141
+        Assert-Check ($app.WaitForExit(5000) -and $app.ExitCode -eq 0) 'Application exits normally after recent file checks'
+        Write-Output "$script:checkCount GUI checks passed"
+        return
+    }
     if ($TreeRenameOnly) {
         . (Join-Path $PSScriptRoot 'TreeRenameChecks.ps1')
         Test-TreeRename -Main $main
@@ -465,4 +479,9 @@ try {
 }
 finally {
     if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+    $env:LOCALAPPDATA = $previousAppData
+    $resolvedState = (Resolve-Path -LiteralPath $smokeState).Path
+    if ([IO.Path]::GetDirectoryName($resolvedState) -ceq $smokeStateRoot -and [IO.Path]::GetFileName($resolvedState).StartsWith('smoke-state-')) {
+        Remove-Item -LiteralPath $resolvedState -Recurse -Force
+    }
 }

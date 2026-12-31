@@ -8,6 +8,7 @@
 #include "BodyEditor.h"
 #include "AboutDialog.h"
 #include <afxdlgs.h>
+#include <afxadv.h>
 
 BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
     ON_COMMAND(ID_FILE_NEW, &CWinApp::OnFileNew)
@@ -18,9 +19,30 @@ BEGIN_MESSAGE_MAP(CEasyPost32App, CWinApp)
     ON_COMMAND(ID_APP_ABOUT, &CEasyPost32App::OnAppAbout)
     ON_COMMAND(ID_RECORD_HISTORY, &CEasyPost32App::OnRecordHistory)
     ON_UPDATE_COMMAND_UI(ID_RECORD_HISTORY, &CEasyPost32App::OnUpdateRecordHistory)
+    ON_COMMAND_RANGE(ID_FILE_MRU_FILE1, ID_FILE_MRU_FILE16, &CEasyPost32App::OnOpenRecentCollection)
+    ON_UPDATE_COMMAND_UI(ID_FILE_MRU_FILE1, &CEasyPost32App::OnUpdateRecentCollections)
 END_MESSAGE_MAP()
 
 CEasyPost32App theApp;
+
+void CEasyPost32App::AddToRecentFileList(LPCTSTR path)
+{
+    if (m_pRecentFileList) m_pRecentFileList->Add(path);
+}
+void CEasyPost32App::OnUpdateRecentCollections(CCmdUI* command)
+{
+    // The File menu updates the popup header; rebuild entries only inside Recent.
+    if (command->m_pSubMenu) command->Enable(TRUE);
+    else if (m_pRecentFileList) m_pRecentFileList->UpdateMenu(command);
+    else command->Enable(FALSE);
+}
+void CEasyPost32App::OnOpenRecentCollection(UINT command)
+{
+    const int index = static_cast<int>(command - ID_FILE_MRU_FILE1);
+    if (!m_pRecentFileList || index >= m_pRecentFileList->GetSize()) return;
+    const CString path = (*m_pRecentFileList)[index];
+    if (!path.IsEmpty() && !OpenDocumentFile(path)) m_pRecentFileList->Remove(index);
+}
 
 void CEasyPost32App::OnRecordHistory() { SetHistoryRecording(!m_historyRecording); }
 void CEasyPost32App::OnUpdateRecordHistory(CCmdUI* command)
@@ -50,8 +72,62 @@ int CEasyPost32App::ExitInstance()
 
 namespace
 {
+// Keep MFC's native numbered menu, with UTF-8 local storage and no shell history.
+class CLocalRecentFiles : public CRecentFileList
+{
+public:
+    CLocalRecentFiles() : CRecentFileList(0, L"", L"", static_cast<int>(easypost::RecentFileLimit), 80)
+    {
+        std::vector<wchar_t> directory(32768);
+        const auto length = GetEnvironmentVariable(L"LOCALAPPDATA", directory.data(), static_cast<DWORD>(directory.size()));
+        if (length && length < directory.size())
+            m_file = std::filesystem::path(directory.data()) / L"EasyPost32" / L"recent-files.json";
+        ReadList();
+    }
+    void Add(LPCTSTR path) override
+    {
+        int index = 0;
+        while (index < GetSize() - 1 && (*this)[index].CompareNoCase(path) != 0) ++index;
+        for (; index > 0; --index) (*this)[index] = (*this)[index - 1];
+        (*this)[0] = path;
+        WriteList();
+    }
+    void Remove(int index) override { CRecentFileList::Remove(index); WriteList(); }
+    void ReadList() override
+    {
+        if (m_file.empty()) return;
+        try
+        {
+            const auto files = easypost::LoadRecentFiles(m_file);
+            for (size_t index = 0; index < files.size(); ++index) (*this)[static_cast<int>(index)] = FromUtf8(files[index]);
+        }
+        catch (const std::exception&) { /* Optional preferences must not prevent startup. */ }
+    }
+    void WriteList() override
+    {
+        if (m_file.empty()) return;
+        try
+        {
+            std::vector<std::string> files;
+            for (int index = 0; index < GetSize() && !(*this)[index].IsEmpty(); ++index) files.push_back(ToUtf8((*this)[index]));
+            easypost::SaveRecentFiles(m_file, files);
+        }
+        catch (const std::exception&) { /* Keep the session list if local storage is unavailable. */ }
+    }
+private:
+    std::filesystem::path m_file;
+};
+
 class CCollectionDocManager : public CDocManager
 {
+    CDocument* OpenDocumentFile(LPCTSTR path) override { return OpenDocumentFile(path, TRUE); }
+    CDocument* OpenDocumentFile(LPCTSTR path, BOOL addToRecent) override
+    {
+        auto* document = CDocManager::OpenDocumentFile(path, FALSE);
+        if (document && addToRecent && !document->GetPathName().IsEmpty())
+            AfxGetApp()->AddToRecentFileList(document->GetPathName());
+        return document;
+    }
     BOOL DoPromptFileName(CString& fileName, UINT title, DWORD flags, BOOL open, CDocTemplate*) override;
 };
 BOOL CCollectionDocManager::DoPromptFileName(CString& fileName, UINT title, DWORD flags, BOOL open, CDocTemplate*)
@@ -80,7 +156,8 @@ BOOL CEasyPost32App::InitInstance()
         return FALSE;
     }
 
-    // No shell registration, recent-file list, online setup or startup requests.
+    m_pRecentFileList = new CLocalRecentFiles;
+    // No shell registration, online setup or startup requests.
     m_pDocManager = new CCollectionDocManager;
     auto* collectionTemplate = new CMultiDocTemplate(
         IDR_COLLECTION, RUNTIME_CLASS(CCollectionDoc),

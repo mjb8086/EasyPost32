@@ -376,6 +376,47 @@ void RunCollectionTests(const std::string& base, const std::function<void(const 
         Require(copy.id != source.items[1].id && copy.items[0].items[0].id != source.items[1].items[0].items[0].id &&
             copy.items[0].items[0].request == source.items[1].items[0].items[0].request, "Duplicate shared IDs or lost data");
     });
+    test("Recent collection files round-trip UTF-8 paths without inspecting the named files", []
+    {
+        Temporary temporary;
+        const auto file = temporary.path / "preferences" / "recent-files.json";
+        Require(LoadRecentFiles(file).empty(), "Missing recent files list was not empty");
+        const std::vector<std::string> paths{ "C:\\synthetic\\caf\xc3\xa9 & API.dp32.json", "\\\\unavailable-server\\share\\collection.dp32.json" };
+        SaveRecentFiles(file, paths);
+        Require(LoadRecentFiles(file) == paths, "Recent file paths changed on round-trip");
+        const auto root = json::parse(ReadTextFile(file));
+        Require(root.size() == 3 && root["format"] == "EasyPost32.recentFiles" && root["version"] == 1,
+            "Recent files persisted unexpected data");
+    });
+    test("Recent collection preferences reject malformed, oversized and unsupported input", []
+    {
+        Temporary temporary;
+        const auto file = temporary.path / "recent-files.json";
+        for (const auto* text : { "{", "{}", R"({"format":"EasyPost32.recentFiles","version":99,"files":[]})",
+            R"({"format":"EasyPost32.recentFiles","version":1,"files":[12]})" })
+        {
+            WriteTextAtomic(file, text);
+            Reject([&] { LoadRecentFiles(file); });
+        }
+        WriteTextAtomic(file, std::string(32 * 1024 + 1, ' '));
+        Reject([&] { LoadRecentFiles(file); });
+        for (const auto& path : std::vector<std::string>{ "", "relative.dp32.json", "C:\\synthetic\nfile.dp32.json", std::string("C:\\synthetic\0file", 17), "C:\\" + std::string(260, 'x') })
+            Reject([&] { SaveRecentFiles(file, {path}); });
+        Reject([&] { SaveRecentFiles(file, std::vector<std::string>(RecentFileLimit + 1, "C:\\synthetic.dp32.json")); });
+    });
+    test("Failed recent collection preference saves preserve the previous complete list", []
+    {
+        Temporary temporary;
+        const auto file = temporary.path / "recent-files.json";
+        const std::vector<std::string> original{ "C:\\synthetic.dp32.json" };
+        SaveRecentFiles(file, original);
+        const auto handle = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        Require(handle != INVALID_HANDLE_VALUE, "Could not lock synthetic recent files list");
+        try { Reject([&] { SaveRecentFiles(file, { "C:\\different.dp32.json" }); }); }
+        catch (...) { CloseHandle(handle); throw; }
+        CloseHandle(handle);
+        Require(LoadRecentFiles(file) == original, "Failed recent files save changed the original list");
+    });
     test("History URL omits user info, paths, queries, fragments and secret endpoints", []
     {
         Require(HistoryUrl("https://user:synthetic-password@example.invalid:8443/secret/token?api_key=synthetic#fragment", {}) ==

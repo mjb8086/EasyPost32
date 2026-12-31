@@ -9,6 +9,7 @@ class CEasyPost32App : public CWinApp
 public:
     BOOL InitInstance() override;
     int ExitInstance() override;
+    void AddToRecentFileList(LPCTSTR path) override;
     easypost::HttpJobs httpJobs;
     bool HistoryRecording() const { return m_historyRecording; }
     void SetHistoryRecording(bool enabled);
@@ -21,6 +22,8 @@ private:
     afx_msg void OnExportPostman();
     afx_msg void OnUpdateExport(CCmdUI* command);
     afx_msg void OnAppAbout();
+    afx_msg void OnOpenRecentCollection(UINT command);
+    afx_msg void OnUpdateRecentCollections(CCmdUI* command);
     DECLARE_MESSAGE_MAP()
 };
 

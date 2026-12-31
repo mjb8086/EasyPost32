@@ -4,6 +4,8 @@ Unreleased
 
 Recent changes
 
+- File > Recent remembers the eight most recently opened or saved collections
+  between launches. Entries reopen files or activate their existing windows.
 - Double-click a request in the collection tree to rename it. Renaming edits
   only its name; its HTTP method remains controlled by the Request view.
 - History recording is now a global session setting, available on the toolbar

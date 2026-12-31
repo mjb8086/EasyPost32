@@ -15,6 +15,18 @@ separator and Cascade, followed by a **Record History** toggle. Hover over a but
 Save applies to the active collection, prompting for a path when it is new.
 One collection opens at startup; Ctrl+N creates another.
 
+**File > Recent** lists the eight most recently opened or saved collection files,
+newest first. Choose an entry to open it or activate its existing collection window.
+The native menu supports numbered keyboard shortcuts. Failed opens and saves are
+not added; selecting a stale or invalid recent file reports the normal open error
+and removes that entry. New unsaved collections and imports/exports are not listed.
+The list stores UTF-8 file paths only in
+`%LOCALAPPDATA%\EasyPost32\recent-files.json`, using an atomic replacement.
+It does not add files to Windows shell history or reopen files at startup. If this
+optional preference file is unreadable or unwritable, the application remains usable
+with a session list. File paths in this preference file are plaintext.
+Run `powershell -NoProfile -File tests\SmokeMdi.ps1 -RecentOnly` for focused checks.
+
 **Help > About EasyPost32** shows the postbox icon, Software4Casuals attribution,
 official website and GitHub links, and separate read-only **Release Notes** and **GPLv3 Licence**
 tabs. The smaller author credit reads "MADE WITH MELLOW ENTHUSIASM BY MJB".
@@ -401,7 +413,7 @@ The same `TestHttp.ps1` commands now include persistence, variable and history
 tests in a separate MFC-free `Core` library. `TestGuiHttp.ps1` additionally
 drives the real Save/Open dialogs, nested item commands, Variables and History
 dialogs, and unsaved-change prompts. Synthetic collection files and overridden
-`LOCALAPPDATA` live only inside the runner's temporary fixture directory; tests
+`LOCALAPPDATA` live only inside private temporary test directories; tests
 do not touch the developer's normal history.
 
 For manual testing, run `tests\TestGuiHttp.ps1 -SkipBuild -Manual`, then:
