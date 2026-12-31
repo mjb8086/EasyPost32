@@ -9,6 +9,7 @@
 namespace
 {
 constexpr auto ProjectUrl = L"https://www.4casuals.com/easypost32";
+constexpr auto GitHubUrl = L"https://github.com/mjb8086/EasyPost32";
 
 CString EmbeddedText(UINT id)
 {
@@ -84,9 +85,11 @@ void CAboutDialog::OnTabChanged(NMHDR*, LRESULT* result)
 void CAboutDialog::OnWebsite(NMHDR* header, LRESULT* result)
 {
     *result = 0;
-    if (reinterpret_cast<NMLINK*>(header)->item.iLink != 0) return;
-    if (reinterpret_cast<INT_PTR>(ShellExecute(m_hWnd, L"open", ProjectUrl, nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
-        MessageBox(L"Windows could not open the EasyPost32 website in your browser.", L"EasyPost32", MB_OK | MB_ICONINFORMATION);
+    const int link = reinterpret_cast<NMLINK*>(header)->item.iLink;
+    if (link != 0 && link != 1) return;
+    const auto* url = link == 0 ? ProjectUrl : GitHubUrl;
+    if (reinterpret_cast<INT_PTR>(ShellExecute(m_hWnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+        MessageBox(L"Windows could not open this link in your browser.", L"EasyPost32", MB_OK | MB_ICONINFORMATION);
 }
 
 HBRUSH CAboutDialog::OnCtlColor(CDC* dc, CWnd* window, UINT type)

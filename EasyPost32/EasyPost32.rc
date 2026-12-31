@@ -259,7 +259,7 @@ FONT 9, "Segoe UI"
 BEGIN
     CONTROL "", IDC_ABOUT_ICON, "Static", SS_ICON | SS_CENTERIMAGE | SS_REALSIZECONTROL, 10, 12, 74, 74
     LTEXT "EasyPost32 by Software4Casuals", IDC_ABOUT_TITLE, 96, 10, 332, 22, SS_NOPREFIX
-    CONTROL "<a href=""https://www.4casuals.com/easypost32"">https://www.4casuals.com/easypost32</a>", IDC_ABOUT_WEBSITE, "SysLink", WS_TABSTOP, 96, 34, 332, 16
+    CONTROL "<a href=""https://www.4casuals.com/easypost32"">Official Website @ 4Casuals</a>    <a href=""https://github.com/mjb8086/EasyPost32"">GitHub</a>", IDC_ABOUT_WEBSITE, "SysLink", WS_TABSTOP, 96, 34, 332, 16
     LTEXT "MADE WITH MELLOW ENTHUSIASM BY MJB", IDC_ABOUT_CREDIT, 96, 52, 332, 12, SS_NOPREFIX
     CONTROL "", IDC_ABOUT_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 96, 74, 332, 154
     EDITTEXT IDC_ABOUT_RELEASE_NOTES, 104, 94, 316, 126, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
