@@ -21,6 +21,7 @@
     <ClInclude Include="Storage.h" /><ClCompile Include="Storage.cpp" />
     <ClInclude Include="Interop.h" /><ClCompile Include="Interop.cpp" />
     <ClInclude Include="BodyText.h" /><ClCompile Include="BodyText.cpp" />
+    <ClInclude Include="ResponseExport.h" /><ClCompile Include="ResponseExport.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="$(VcpkgRoot)scripts\buildsystems\msbuild\vcpkg.targets" />

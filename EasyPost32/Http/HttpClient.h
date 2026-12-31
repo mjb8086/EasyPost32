@@ -48,6 +48,15 @@ struct TransportError
 
 struct HttpResponse
 {
+    // Session-only export metadata for the final attempted transfer. Redirect
+    // hops are not retained. Headers contain supplied fields, not curl defaults.
+    std::optional<HttpRequest> sentRequest;
+    std::chrono::system_clock::time_point startedAt{};
+    struct Timings
+    {
+        std::chrono::microseconds dns{}, connect{}, tls{}, ready{}, sent{}, firstByte{}, total{};
+    };
+    std::optional<Timings> timings;
     long status = 0;
     std::string statusText;
     std::string finalUrl;

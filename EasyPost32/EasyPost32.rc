@@ -112,6 +112,12 @@ BEGIN
     BEGIN
         MENUITEM "&Send\tCtrl+Enter", ID_REQUEST_SEND
         MENUITEM "&Cancel\tEsc", ID_REQUEST_CANCEL
+        POPUP "&Response"
+        BEGIN
+            MENUITEM "Export &Body...", ID_RESPONSE_EXPORT_BODY
+            MENUITEM "Export &Headers...", ID_RESPONSE_EXPORT_HEADERS
+            MENUITEM "Export &HAR...", ID_RESPONSE_EXPORT_HAR
+        END
     END
     POPUP "&Collection"
     BEGIN
@@ -344,6 +350,9 @@ BEGIN
    ID_FILE_CLOSE       "Close the active collection\nClose Collection"
    ID_REQUEST_SEND     "Send the current request\nSend"
    ID_REQUEST_CANCEL   "Cancel the current request\nCancel"
+   ID_RESPONSE_EXPORT_BODY "Save the selected response's captured body bytes\nExport Response Body"
+   ID_RESPONSE_EXPORT_HEADERS "Save the selected response's final headers\nExport Response Headers"
+   ID_RESPONSE_EXPORT_HAR "Save the selected response and sent request as a HAR file\nExport HAR"
    ID_RECORD_HISTORY   "Record request history for all collections this session\nRecord History"
    ID_LOCAL_HISTORY    "Show history for the active collection\nCollection History"
    ID_APP_EXIT         "Exit EasyPost32"

@@ -56,6 +56,12 @@ size_t DetailsBytes(const HistoryDetails& details)
         request.headersText.size() + request.body.size() + response.statusText.size() +
         response.finalUrl.size() + response.rawHeaders.size() + response.body.size();
     for (const auto& [name, value] : response.headers) bytes += name.size() + value.size();
+    if (response.sentRequest)
+    {
+        const auto& sent = *response.sentRequest;
+        bytes += sent.method.size() + sent.url.size() + (sent.body ? sent.body->size() : 0);
+        for (const auto& [name, value] : sent.headers) bytes += name.size() + value.size();
+    }
     if (details.original)
     {
         const auto& original = *details.original;

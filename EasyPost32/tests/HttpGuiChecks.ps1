@@ -1,5 +1,6 @@
 # Loaded by SmokeMdi.ps1 with private, ephemeral loopback fixture addresses.
 function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [string]$RefusedBase, [string]$TruncatedBase, [string]$Screenshot) {
+    . (Join-Path $PSScriptRoot 'ResponseExportChecks.ps1')
     foreach ($address in @($HttpBase, $TlsBase, $RefusedBase, $TruncatedBase)) {
         $uri = [Uri]$address
         if ($uri.Host -ne '127.0.0.1' -or $uri.Scheme -notin @('http', 'https')) { throw 'GUI fixtures must use loopback HTTP(S)' }
@@ -59,6 +60,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
 
     Assert-Check ($summary -ne [IntPtr]::Zero -and $responseHeaders -ne [IntPtr]::Zero -and $responseBody -ne [IntPtr]::Zero) 'Response summary, headers and raw body are native controls'
     Assert-Check ([MdiSmokeNative]::CueText($responseGoToLine) -ceq 'go to' -and -not [MdiSmokeNative]::IsWindowEnabled($responseGoToLine)) 'Response Go to has a placeholder and is disabled before a response'
+    Assert-ResponseExportsEnabled $Main $false
     Assert-Check ([MdiSmokeNative]::Send($tls, 0xF0, 0, 0).ToInt64() -eq 1) 'TLS certificate and hostname validation are enabled by default'
     $unicode = 'caf' + [char]0xE9 + ' ' + [char]0x65E5 + [char]0x672C + ' ' + [char]::ConvertFromUtf32(0x1F680)
     $jsonBody = "{`r`n`t`"message`" : `"$unicode`",`r`n  `"numbers`" : [ 1,  2 ]`r`n}`r`n`r`n  "
@@ -101,6 +103,8 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
         Assert-Check ([MdiSmokeNative]::Send($responseBody, 2008, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::ControlText($responseBody) -ceq $original -and [MdiSmokeNative]::Send($responseBody, 2140, 0, 0).ToInt64() -eq 1) 'Response Go to button navigates without modifying the read-only body'
     }
     Test-ResponseGoTo 'Raw'
+    Assert-ResponseExportsEnabled $Main $true
+    Test-ResponseTextExports $Main $child $jsonBody 'raw'
     Wait-GuiStatus 'Done'
     Assert-Check ($true) 'Completed request shows Done in the main status bar'
     # Read-only native edits reject user input. EM_REPLACESEL intentionally
@@ -168,6 +172,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Select-ResponseMode 1
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $pretty -and [MdiSmokeNative]::Send($responseBody, 2140, 0, 0).ToInt64() -eq 1) 'Response Pretty view is formatted and read only'
     Test-ResponseGoTo 'Pretty'
+    Test-ResponseTextExports $Main $child $compact 'pretty'
     Assert-Check ([MdiSmokeNative]::ControlText($summary) -ceq $rawSummary -and [MdiSmokeNative]::ControlText($responseHeaders) -ceq $rawHeaders -and [MdiSmokeNative]::ControlText($body) -ceq $compact) 'Pretty view retains response metadata, headers and request source'
     if ($Screenshot) {
         [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
@@ -271,6 +276,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Start-GuiSend
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Transport error (connection)') -and [MdiSmokeNative]::ControlText($responseBody) -eq '') 'Connection failure is distinct from an HTTP error and clears stale body content'
+    Assert-ResponseExportsEnabled $Main $false
     Set-GuiRequest 0 'not-a-url'
     Start-GuiSend
     Wait-GuiResponse
@@ -284,6 +290,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody).StartsWith('[Binary or non-UTF-8 response: 8 captured bytes.')) 'Binary bytes are replaced by a safe text placeholder'
     Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($responseGoToLine) -and -not [MdiSmokeNative]::IsWindowEnabled($responseGoToButton)) 'Response Go to is disabled for the binary placeholder'
+    Test-ResponseBinaryExport $Main
     Set-GuiRequest 0 "$TruncatedBase/"
     Start-GuiSend
     Wait-GuiResponse
@@ -304,6 +311,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Set-GuiRequest 1 "$HttpBase/slow-inspect" $jsonBody
     Start-GuiSend
     Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($send) -and [MdiSmokeNative]::IsWindowEnabled($cancel) -and [MdiSmokeNative]::ControlText($summary).StartsWith('Sending')) 'Pending request has a visible progress state and disables duplicate Send'
+    Assert-ResponseExportsEnabled $Main $false
     Wait-GuiStatus 'Sending...'
     Assert-Check ($true) 'Pending request shows Sending in the main status bar'
     Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($tls)) 'In-flight TLS setting stays visible and cannot be changed for the active transfer'
@@ -317,6 +325,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Assert-Check ($watch.ElapsedMilliseconds -lt 1500 -and [MdiSmokeNative]::ControlText($body) -ceq 'edited while sending') 'Editing and opening/closing another collection stay responsive during a slow request'
     [MdiSmokeNative]::Send($tree, 0x110B, 9, $request2.ToInt64()) | Out-Null
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Ready') -and [MdiSmokeNative]::ControlText($responseBody) -eq '') 'Switching requests does not show the other request response'
+    Assert-ResponseExportsEnabled $Main $false
     Set-GuiRequest 0 "$HttpBase/ready"
     Start-GuiSend
     Wait-GuiResponse

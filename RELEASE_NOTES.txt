@@ -4,6 +4,12 @@ Unreleased
 
 Recent changes
 
+- Response bodies now have a Go to line field and button alongside Raw/Pretty.
+  Enter jumps to the numbered line in the displayed read-only text.
+- Request > Response exports the selected response's captured body bytes,
+  final headers, or a single-entry HAR 1.2 file. Binary bodies are supported;
+  HAR exports retain the sent snapshot even after editor changes and work
+  independently of history recording.
 - File > Recent remembers the eight most recently opened or saved collections
   between launches. Entries reopen files or activate their existing windows.
 - Double-click a request in the collection tree to rename it. Renaming edits

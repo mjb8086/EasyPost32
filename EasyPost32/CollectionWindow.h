@@ -168,6 +168,8 @@ protected:
     afx_msg void OnVariables();
     afx_msg void OnHistory();
     afx_msg void OnUpdateHistory(CCmdUI* command);
+    afx_msg void OnExportResponse(UINT command);
+    afx_msg void OnUpdateExportResponse(CCmdUI* command);
     DECLARE_MESSAGE_MAP()
 
 private:

@@ -288,7 +288,30 @@ HttpResponse Execute(const HttpRequest& request, const HttpOptions& options)
             }
             set(CURLOPT_NOBODY, method == "HEAD" ? 1L : 0L);
             set(CURLOPT_CUSTOMREQUEST, method.c_str());
+            result.sentRequest = HttpRequest{ method, url, request.headers,
+                body ? std::optional<std::string>(std::string(*body)) : std::nullopt };
+            if (redirectedToGet)
+                std::erase_if(result.sentRequest->headers, [](const Header& header)
+                {
+                    const auto name = Lower(header.first);
+                    return name == "content-length" || name == "transfer-encoding" ||
+                        name == "content-type" || name == "content-encoding" || name == "expect";
+                });
+            result.startedAt = std::chrono::system_clock::now();
             const auto code = curl_easy_perform(handle.get());
+            HttpResponse::Timings timings;
+            auto timing = [&handle](CURLINFO info, std::chrono::microseconds& value)
+            {
+                curl_off_t microseconds = 0;
+                const auto result = curl_easy_getinfo(handle.get(), info, &microseconds);
+                value = std::chrono::microseconds(microseconds);
+                return result == CURLE_OK;
+            };
+            if (timing(CURLINFO_NAMELOOKUP_TIME_T, timings.dns) && timing(CURLINFO_CONNECT_TIME_T, timings.connect) &&
+                timing(CURLINFO_APPCONNECT_TIME_T, timings.tls) && timing(CURLINFO_PRETRANSFER_TIME_T, timings.ready) &&
+                timing(CURLINFO_POSTTRANSFER_TIME_T, timings.sent) && timing(CURLINFO_STARTTRANSFER_TIME_T, timings.firstByte) &&
+                timing(CURLINFO_TOTAL_TIME_T, timings.total)) result.timings = timings;
+            else result.timings.reset();
             curl_easy_getinfo(handle.get(), CURLINFO_RESPONSE_CODE, &result.status);
             char* effective = nullptr;
             curl_easy_getinfo(handle.get(), CURLINFO_EFFECTIVE_URL, &effective);

@@ -6,6 +6,7 @@
 #include "RequestComposer.h"
 #include "EasyPost32.h"
 #include "CollectionDialogs.h"
+#include "Core/ResponseExport.h"
 #include <algorithm>
 #include <set>
 #include <vector>
@@ -738,6 +739,8 @@ BEGIN_MESSAGE_MAP(CCollectionFrame, CMDIChildWnd)
     ON_COMMAND(ID_COLLECTION_VARIABLES, &CCollectionFrame::OnVariables)
     ON_COMMAND(ID_LOCAL_HISTORY, &CCollectionFrame::OnHistory)
     ON_UPDATE_COMMAND_UI(ID_LOCAL_HISTORY, &CCollectionFrame::OnUpdateHistory)
+    ON_COMMAND_RANGE(ID_RESPONSE_EXPORT_BODY, ID_RESPONSE_EXPORT_HAR, &CCollectionFrame::OnExportResponse)
+    ON_UPDATE_COMMAND_UI_RANGE(ID_RESPONSE_EXPORT_BODY, ID_RESPONSE_EXPORT_HAR, &CCollectionFrame::OnUpdateExportResponse)
 END_MESSAGE_MAP()
 
 void CCollectionFrame::OnItemCommand(UINT command)
@@ -762,6 +765,44 @@ void CCollectionFrame::OnVariables()
 
 void CCollectionFrame::OnHistory() { m_content.ShowHistory(); }
 void CCollectionFrame::OnUpdateHistory(CCmdUI* command) { command->Enable(theApp.HistoryRecording()); }
+void CCollectionFrame::OnUpdateExportResponse(CCmdUI* command)
+{
+    const auto& run = static_cast<CCollectionDoc*>(GetActiveDocument())->CurrentRun();
+    const auto* response = !run.Pending() && run.preparationError.empty() ?
+        (run.recorded ? &run.recorded->response : run.job ? &run.job->Response() : nullptr) : nullptr;
+    command->Enable(response && response->status > 0 &&
+        (command->m_nID != ID_RESPONSE_EXPORT_HAR || (response->sentRequest && response->timings)));
+}
+
+void CCollectionFrame::OnExportResponse(UINT command)
+{
+    const auto& run = static_cast<CCollectionDoc*>(GetActiveDocument())->CurrentRun();
+    if (run.Pending() || !run.preparationError.empty()) return;
+    // Pin the selected result across the save dialog's nested message loop.
+    const auto job = run.job;
+    const auto recorded = run.recorded;
+    const auto* response = recorded ? &recorded->response : job ? &job->Response() : nullptr;
+    if (!response || response->status == 0 ||
+        (command == ID_RESPONSE_EXPORT_HAR && (!response->sentRequest || !response->timings))) return;
+    try
+    {
+        const bool har = command == ID_RESPONSE_EXPORT_HAR;
+        const bool headers = command == ID_RESPONSE_EXPORT_HEADERS;
+        const CString extension = har ? CString(L"har") : headers ? CString(L"txt") : FromUtf8(easypost::ResponseBodyExtension(*response));
+        const CString filename = har ? CString(L"response.har") : headers ? CString(L"response-headers.txt") : CString(L"response.") + extension;
+        CFileDialog file(FALSE, extension, filename,
+            OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_DONTADDTORECENT,
+            har ? L"HTTP Archive (*.har)|*.har|All files (*.*)|*.*||" :
+                headers ? L"Response headers (*.txt)|*.txt|All files (*.*)|*.*||" : L"Response body (*.*)|*.*||",
+            this, 0, FALSE);
+        file.m_ofn.lpstrTitle = har ? L"Export Response as HAR" : headers ? L"Export Response Headers" : L"Export Response Body";
+        if (file.DoModal() != IDOK) return;
+        easypost::WriteTextAtomic(file.GetPathName().GetString(),
+            har ? easypost::ExportResponseHar(*response) : headers ? response->rawHeaders : response->body);
+    }
+    catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); }
+}
+
 void CCollectionFrame::FocusHistory() { static_cast<CCollectionHistoryView*>(m_content.HistoryView())->FocusHistory(); }
 void CCollectionFrame::OnSend() { ShowRequest(); static_cast<CCollectionDoc*>(GetActiveDocument())->Send(); }
 void CCollectionFrame::OnCancel() { static_cast<CCollectionDoc*>(GetActiveDocument())->Cancel(); }

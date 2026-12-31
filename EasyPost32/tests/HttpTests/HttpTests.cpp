@@ -3,6 +3,7 @@
 #include "../../RequestComposer.h"
 #include "CollectionTests.h"
 #include "InteropTests.h"
+#include "ResponseExportTests.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <future>
@@ -410,6 +411,7 @@ int main(int argc, char** argv)
     });
     RunCollectionTests(base, test);
     RunInteropTests(base, test);
+    RunResponseExportTests(base, truncated, test);
     std::cout << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;
 }
