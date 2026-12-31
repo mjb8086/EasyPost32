@@ -91,5 +91,6 @@
     <Image Include="EasyPost32.ico">
       <Filter>Resource Files</Filter>
     </Image>
+    <Image Include="16744.ico"><Filter>Resource Files</Filter></Image>
   </ItemGroup>
 </Project>

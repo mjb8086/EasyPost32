@@ -14,6 +14,7 @@ END_MESSAGE_MAP()
 BOOL COptionsDialog::OnInitDialog()
 {
     CDialog::OnInitDialog();
+    m_appliedIeIcon = theApp.SessionInternetExplorerIcon();
     m_loading = true;
     auto* combo = static_cast<CComboBox*>(GetDlgItem(IDC_OPTIONS_PRESET));
     for (size_t i = 0; i < m_presets.size(); ++i)
@@ -41,6 +42,7 @@ void COptionsDialog::OnPreset()
     m_loading = true;
     SetDlgItemText(IDC_OPTIONS_USER_AGENT, FromUtf8(m_presets.at(static_cast<size_t>(index)).value));
     m_loading = false;
+    theApp.SetSessionInternetExplorerIcon(m_presets.at(static_cast<size_t>(index)).id == "ie6");
     SetModified(true);
 }
 
@@ -50,6 +52,7 @@ void COptionsDialog::OnUserAgent()
     auto* combo = static_cast<CComboBox*>(GetDlgItem(IDC_OPTIONS_PRESET));
     for (size_t i = 0; i < m_presets.size(); ++i)
         if (m_presets[i].id == "custom") combo->SetCurSel(static_cast<int>(i));
+    theApp.SetSessionInternetExplorerIcon(false);
     SetModified(true);
 }
 
@@ -71,9 +74,15 @@ bool COptionsDialog::Apply()
         MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return false;
     try { theApp.ApplyOptions(options); }
     catch (const std::exception& error) { AfxMessageBox(FromUtf8(error.what())); return false; }
+    m_appliedIeIcon = theApp.SessionInternetExplorerIcon();
     SetModified(false);
     return true;
 }
 
 void COptionsDialog::OnApply() { Apply(); }
 void COptionsDialog::OnOK() { if (Apply()) CDialog::OnOK(); }
+void COptionsDialog::OnCancel()
+{
+    theApp.SetSessionInternetExplorerIcon(m_appliedIeIcon);
+    CDialog::OnCancel();
+}

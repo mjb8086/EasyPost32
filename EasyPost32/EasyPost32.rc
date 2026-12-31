@@ -32,6 +32,7 @@ IDI_SMALL               ICON         "small.ico"
 IDR_MAINFRAME           ICON         "EasyPost32.ico"
 IDR_COLLECTION          ICON         "collection_1.ico"
 IDI_NEW_COLLECTION      ICON         "collection_1_new.ico"
+IDI_INTERNET_EXPLORER   ICON         "16744.ico"
 
 /////////////////////////////////////////////////////////////////////////////
 //

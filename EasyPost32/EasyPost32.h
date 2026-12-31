@@ -16,11 +16,14 @@ public:
     void SetHistoryRecording(bool enabled);
     const easypost::AppOptions& Options() const { return m_options; }
     void ApplyOptions(const easypost::AppOptions& options);
+    bool SessionInternetExplorerIcon() const { return m_ieIcon; }
+    void SetSessionInternetExplorerIcon(bool enabled);
 
 private:
     bool m_historyRecording = true; // Session-wide setting; never saved in collections.
     easypost::AppOptions m_options;
     std::filesystem::path m_optionsFile;
+    bool m_ieIcon = false; // Window appearance only; never persisted.
     afx_msg void OnOptions();
     afx_msg void OnRecordHistory();
     afx_msg void OnUpdateRecordHistory(CCmdUI* command);

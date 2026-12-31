@@ -125,6 +125,28 @@ function Test-AppOptions([IntPtr]$Main, [string]$Executable, [string]$HttpBase, 
     $dialog = Show-Options
     Assert-Check ([MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($dialog, 1237)) -ceq $default) 'The application agent survives a restart'
     Close-Options $dialog
+    $normalIcon = [MdiSmokeNative]::Send($script:main, 0x7F, 1, 0) # WM_GETICON / ICON_BIG
+    $normalSmall = [MdiSmokeNative]::Send($script:main, 0x7F, 0, 0)
+    $dialog = Show-Options
+    Select-Agent $dialog 9
+    $ieIcon = [MdiSmokeNative]::Send($script:main, 0x7F, 1, 0)
+    Assert-Check ($ieIcon -ne [IntPtr]::Zero -and $ieIcon -ne $normalIcon -and [MdiSmokeNative]::Send($script:main, 0x7F, 0, 0) -ne $normalSmall) 'Selecting IE6 previews both window icon sizes using the committed IE resource'
+    Close-Options $dialog
+    Assert-Check ([MdiSmokeNative]::Send($script:main, 0x7F, 1, 0) -eq $normalIcon) 'Cancelling Options restores its previously applied window icon'
+    $dialog = Show-Options
+    Select-Agent $dialog 9
+    Close-Options $dialog 1
+    Assert-Check ([MdiSmokeNative]::Send($script:main, 0x7F, 1, 0) -eq $ieIcon) 'Applying IE6 keeps its icon for the running instance'
+    Assert-WireAgent 'Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)'
+    $saved = [IO.File]::ReadAllText($file) | ConvertFrom-Json
+    Assert-Check (@($saved.PSObject.Properties).Count -eq 3 -and $saved.userAgentPreset -ceq 'ie6') 'IE6 persists as an agent choice without persisting icon state'
+    Restart-OptionsApp
+    $normalIcon = [MdiSmokeNative]::Send($script:main, 0x7F, 1, 0)
+    $dialog = Show-Options
+    Assert-Check ([MdiSmokeNative]::ControlText([MdiSmokeNative]::Control($dialog, 1237)).Contains('MSIE 6.0')) 'The IE6 agent survives a restart'
+    Select-Agent $dialog 9
+    Assert-Check ([MdiSmokeNative]::Send($script:main, 0x7F, 1, 0) -ne $normalIcon) 'Restart uses the normal icon until IE6 is explicitly selected again'
+    Close-Options $dialog
     Invoke-CommandId 0xE102
     $dialog = Show-Options
     Assert-Check ([MdiSmokeNative]::IsWindow($dialog)) 'Application Options remain available without any collections open'

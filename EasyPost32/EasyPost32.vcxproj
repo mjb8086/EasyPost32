@@ -192,6 +192,7 @@
     <Image Include="saveHS.bmp" />
     <Image Include="EasyPost32.ico" />
     <Image Include="small.ico" />
+    <Image Include="16744.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="Http\Http.vcxproj"><Project>{533c0383-c479-4401-9981-c738ac31877c}</Project></ProjectReference>

@@ -47,3 +47,9 @@ detection or a browser impersonation guarantee. No runtime network lookup occurs
   [Requests documentation version](https://requests.readthedocs.io/en/latest/_modules/requests/utils/).
 - Postman uses the [Postman Runtime version](https://github.com/postmanlabs/postman-runtime/blob/develop/package.json).
 - Netscape 4.71 and Internet Explorer 6.0 provide historical sample strings.
+
+Selecting IE6 previews the committed Internet Explorer icon in the running main
+window. Apply/OK keeps that appearance for the session; Cancel restores the icon
+from the last successful Apply. Choosing another preset or editing the string
+restores the postbox. The executable's icon is unchanged, and every launch starts
+with the postbox even when the persisted user agent is IE6.

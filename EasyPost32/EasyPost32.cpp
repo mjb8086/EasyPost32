@@ -34,6 +34,22 @@ void CEasyPost32App::ApplyOptions(const easypost::AppOptions& options)
     m_options = options;
 }
 
+void CEasyPost32App::SetSessionInternetExplorerIcon(bool enabled)
+{
+    if (!m_pMainWnd || !m_pMainWnd->GetSafeHwnd()) return;
+    const auto dpi = GetDpiForWindow(m_pMainWnd->GetSafeHwnd());
+    const auto resource = MAKEINTRESOURCE(enabled ? IDI_INTERNET_EXPLORER : IDR_MAINFRAME);
+    // LR_SHARED icons belong to the resource module and are reused across toggles.
+    const auto largeIcon = static_cast<HICON>(LoadImage(AfxGetResourceHandle(), resource, IMAGE_ICON,
+        GetSystemMetricsForDpi(SM_CXICON, dpi), GetSystemMetricsForDpi(SM_CYICON, dpi), LR_SHARED));
+    const auto smallIcon = static_cast<HICON>(LoadImage(AfxGetResourceHandle(), resource, IMAGE_ICON,
+        GetSystemMetricsForDpi(SM_CXSMICON, dpi), GetSystemMetricsForDpi(SM_CYSMICON, dpi), LR_SHARED));
+    if (!largeIcon || !smallIcon) return;
+    m_pMainWnd->SetIcon(largeIcon, TRUE);
+    m_pMainWnd->SetIcon(smallIcon, FALSE);
+    m_ieIcon = enabled;
+}
+
 void CEasyPost32App::AddToRecentFileList(LPCTSTR path)
 {
     if (m_pRecentFileList) m_pRecentFileList->Add(path);
@@ -190,6 +206,7 @@ BOOL CEasyPost32App::InitInstance()
         return FALSE;
     }
 
+    SetSessionInternetExplorerIcon(false); // A saved IE user agent never changes startup appearance.
     frame->ShowWindow(m_nCmdShow);
     frame->UpdateWindow();
     OnFileNew();
