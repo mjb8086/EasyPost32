@@ -268,6 +268,15 @@ BOOL CRequestEditor::PreTranslateMessage(MSG* message)
     // before CFormView's dialog translation can consume them.
     if (message->message == WM_KEYDOWN)
     {
+        if (message->wParam == VK_F6 && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0)
+        {
+            // A tree selection can leave the frame's active view on the tree
+            // while keyboard focus remains in a request control.
+            auto* frame = GetParentFrame();
+            frame->SetActiveView(this);
+            frame->SendMessage(WM_COMMAND, GetKeyState(VK_SHIFT) < 0 ? ID_COLLECTION_PREV_PANE : ID_COLLECTION_NEXT_PANE);
+            return TRUE;
+        }
         if (message->wParam == VK_RETURN &&
             (GetKeyState(VK_CONTROL) < 0 || message->hwnd == m_url.m_hWnd))
         { OnSend(); return TRUE; }
@@ -278,17 +287,16 @@ BOOL CRequestEditor::PreTranslateMessage(MSG* message)
         GetKeyState(VK_CONTROL) >= 0)
     {
         const bool backwards = GetKeyState(VK_SHIFT) < 0;
-        if ((!backwards && message->hwnd == m_body.m_hWnd) ||
-            (backwards && message->hwnd == m_method.m_hWnd))
+        if (message->hwnd == m_body.m_hWnd)
         {
-            auto* frame = static_cast<CCollectionFrame*>(GetParentFrame());
-            if (backwards) { frame->SetActiveView(frame->Tree()); frame->Tree()->SetFocus(); }
-            else static_cast<CResponseView*>(frame->Response())->FocusResponse(false);
+            m_body.SendMessage(backwards ? SCI_LINEDEDENT : SCI_TAB);
             return TRUE;
         }
-        if (message->hwnd == m_body.m_hWnd && backwards)
+        if (backwards && message->hwnd == m_method.m_hWnd)
         {
-            GetNextDlgTabItem(&m_body, TRUE)->SetFocus();
+            auto* frame = static_cast<CCollectionFrame*>(GetParentFrame());
+            frame->SetActiveView(frame->Tree());
+            frame->Tree()->SetFocus();
             return TRUE;
         }
     }

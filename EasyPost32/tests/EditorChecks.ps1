@@ -83,7 +83,8 @@ function Test-RequestEditor($Children, [IntPtr]$Main, [string]$Screenshot) {
     [MdiSmokeNative]::Send($form, 0x28, $method.ToInt64(), 1) | Out-Null # WM_NEXTDLGCTL sets focus in the application's thread.
     foreach ($expected in @($url, $send, $tls, $headers, $contentType, $body, $responseHeaders, $responseBody, $tree, $method)) {
         $focused = [MdiSmokeNative]::Focus($Main)
-        [MdiSmokeNative]::PostMessage($focused, 0x100, [IntPtr]9, [IntPtr]::Zero) | Out-Null
+        $key = if ($focused -eq $body) { 0x75 } else { 9 } # F6 leaves the source editor; Tab indents.
+        [MdiSmokeNative]::PostMessage($focused, 0x100, [IntPtr]$key, [IntPtr]::Zero) | Out-Null
         $deadline = [DateTime]::UtcNow.AddSeconds(3)
         do {
             Start-Sleep -Milliseconds 25

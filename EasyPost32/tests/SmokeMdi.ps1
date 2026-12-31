@@ -8,6 +8,7 @@ param(
     [switch]$TreeDragOnly,
     [switch]$TreeRenameOnly,
     [switch]$RecentOnly,
+    [switch]$BodyToolsOnly,
     [string]$Screenshot,
     [string]$HttpBase,
     [string]$TlsBase,
@@ -45,9 +46,17 @@ public static class MdiSmokeNative
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool repaint);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool UpdateWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    public static void Key(byte key, byte modifier = 0) {
+        if (modifier != 0) keybd_event(modifier, 0, 0, UIntPtr.Zero);
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        keybd_event(key, 0, 2, UIntPtr.Zero);
+        if (modifier != 0) keybd_event(modifier, 0, 2, UIntPtr.Zero);
+    }
     [StructLayout(LayoutKind.Sequential)]
     public struct GuiThreadInfo {
         public uint Size, Flags;
@@ -355,6 +364,14 @@ try {
     Assert-Check ($main -ne [IntPtr]::Zero -and $client -ne [IntPtr]::Zero) 'Native MDI frame launches'
     Assert-Check ([MdiSmokeNative]::Text($main).Contains('EasyPost32')) 'Application title is EasyPost32'
     Assert-Check (@([MdiSmokeNative]::Children($client)).Count -eq 1) 'One collection opens at startup'
+    if ($BodyToolsOnly) {
+        . (Join-Path $PSScriptRoot 'BodyToolsChecks.ps1')
+        Test-BodyTools -Main $main
+        Invoke-CommandId 0xE141
+        Assert-Check ($app.WaitForExit(5000) -and $app.ExitCode -eq 0) 'Application exits normally after body editing checks'
+        Write-Output "$script:checkCount GUI checks passed"
+        return
+    }
     if ($RecentOnly) {
         . (Join-Path $PSScriptRoot 'RecentFileChecks.ps1')
         Test-RecentFiles -Main $main -WorkDirectory $smokeState -Executable $Executable

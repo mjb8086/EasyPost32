@@ -57,11 +57,11 @@ void CBodyEditor::Initialize(bool readOnly)
     SendMessage(SCI_SETSCROLLWIDTH, 1);
     SendMessage(SCI_SETSCROLLWIDTHTRACKING, TRUE);
     SendMessage(SCI_SETTABWIDTH, 2);
-    SendMessage(SCI_SETUSETABS, FALSE);
+    SendMessage(SCI_SETUSETABS, TRUE);
     SendMessage(SCI_SETEOLMODE, SC_EOL_CRLF);
     SendMessage(SCI_SETMODEVENTMASK, SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT);
     SendMessage(SCI_SETREADONLY, readOnly);
-    // Form traversal owns Tab; Enter remains a source-editing newline.
+    // The request form routes these explicitly; response panes retain traversal.
     SendMessage(SCI_CLEARCMDKEY, SCK_TAB);
     SendMessage(SCI_CLEARCMDKEY, SCK_TAB | (SCMOD_SHIFT << 16));
 }
