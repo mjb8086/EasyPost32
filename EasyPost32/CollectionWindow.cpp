@@ -54,7 +54,7 @@ void CCollectionDoc::Send()
         {
             easypost::HttpOptions options;
             options.verifyTls = CurrentRequest().verifyTls;
-            // Retain detailed history only after the user explicitly enables recording.
+            // Retain detailed history only while global recording is enabled.
             std::optional<RequestDraft> historyDraft;
             const bool recordHistory = theApp.HistoryRecording() && InitializeHistory();
             if (recordHistory) historyDraft = resolved;

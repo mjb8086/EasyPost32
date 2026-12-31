@@ -66,7 +66,13 @@ function Test-CollectionHistory([IntPtr]$Main, [string]$HttpBase, [string]$WorkD
     Assert-Check ($tabs -ne [IntPtr]::Zero -and [MdiSmokeNative]::Send($tabs, 0x1304, 0, 0).ToInt64() -eq 2 -and [MdiSmokeNative]::IsWindowVisible($body)) 'Collection opens with native Request and History tabs above the editor'
     $historyPath = Get-CollectionHistoryPath $id
     Assert-Check (-not (Test-Path -LiteralPath $historyPath)) 'Opening a collection does not create or load a global history file'
-    Assert-Check (-not (Get-HistoryRecording)) 'Global history recording starts off'
+    Assert-Check (Get-HistoryRecording) 'Global history recording starts enabled'
+    [MdiSmokeNative]::Send($send, 0xF5, 0, 0) | Out-Null
+    Wait-HistoryResponse
+    Assert-Check (([IO.File]::ReadAllText($historyPath) | ConvertFrom-Json).entries.Count -eq 1) 'The first send records history without opening History or enabling recording'
+    $history = Open-CollectionHistory $child
+    [MdiSmokeNative]::Send([MdiSmokeNative]::Control($history, 1210), 0xF5, 0, 0) | Out-Null
+    Set-HistoryRecording $false
     [MdiSmokeNative]::Send($tabs, 0x100, 0x27, 0) | Out-Null
     Assert-Check ([MdiSmokeNative]::Send($tabs, 0x130B, 0, 0).ToInt64() -eq 0) 'Disabled History tab rejects keyboard navigation'
     Invoke-CommandId 32783

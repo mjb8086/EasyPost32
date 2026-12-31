@@ -96,7 +96,7 @@ redirect count, final response headers and the unformatted UTF-8 body. Binary
 or invalid UTF-8 content gets a safe placeholder. HTTP 4xx/5xx responses retain
 their normal status and body; transport failures and partial responses are
 identified separately. Request/response bodies and credentials are never written
-to the history file. Explicitly enabled history recording retains full details
+to the history file. Enabled history recording retains full details
 in session memory for inspection and resend.
 
 Use Send, **Enter in the URL field**, or **Request > Send (Ctrl+Enter)**;
@@ -162,7 +162,7 @@ any credentials; saving the collection writes those literal headers/bodies in pl
 Unresolved variables leave the collection unchanged and report the problem.
 
 The toolbar's **Record History** toggle and **History > Record History** control
-recording globally for this session, initially off. When off, every collection's
+recording globally for this session, initially on. When off, every collection's
 History tab is greyed and unavailable; any open History page returns to Request.
 Existing entries are retained and become available when recording is enabled again.
 Turning recording off discards capture for pending collection sends and cancels
@@ -411,7 +411,7 @@ For manual testing, run `tests\TestGuiHttp.ps1 -SkipBuild -Manual`, then:
 4. Add a marked secret variable, reference it in a header, and Send. Save and
    inspect the JSON: the secret row has no value. Reopen and Send again; it must
    request a session value. Missing `{{names}}` must give actionable errors.
-5. Enable Record History on the toolbar or History menu, then send to fixture URLs
+5. Leave Record History enabled on the toolbar or History menu, then send to fixture URLs
    with synthetic query tokens. Check that disk history contains metadata only. A
    marked secret anywhere in a collection suppresses its entire endpoint.
    Clear History and confirm the file's entries array is empty.
@@ -586,7 +586,7 @@ The GUI tests also capture `build/history-debug-history.png` and
 `build/history-release-history.png` for the new dialog. These images contain
 only synthetic loopback data and remain ignored build artifacts.
 
-To review manually, enable Record History on the toolbar or History menu, switch to
+To review manually, leave Record History enabled on the toolbar or History menu, switch to
 Request and send a request, then return to History. Click its row and inspect
 the request and response detail tabs. Change collection variables and edit the
 current request. Resend should use the original sent values without changing

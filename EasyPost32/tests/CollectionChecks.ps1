@@ -2,6 +2,7 @@
 function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirectory, [string]$Screenshot) {
     if (-not $WorkDirectory -or -not (Test-Path -LiteralPath $WorkDirectory)) { throw 'Private fixture directory is required' }
     . (Join-Path $PSScriptRoot 'HistoryChecks.ps1')
+    Set-HistoryRecording $false # Exercise explicit disabling before the recording checks below.
     $client = [MdiSmokeNative]::Client($Main)
     Invoke-CommandId 0xE102 # Close the pending Slice 4 synthetic document.
     Invoke-CommandId 0xE100
@@ -128,8 +129,8 @@ function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirecto
     Assert-Check ($saved.items[1].items[0].name -ceq 'Nested B' -and $saved.items[1].items[1].name -ceq 'Nested A' -and $saved.items[1].items[1].items[0].request.body -ceq $template) 'Saved folders, requests, sibling order and exact raw body match the editor'
     Assert-Check (-not $savedText.Contains('synthetic-gui-secret') -and $saved.variables[2].secret -and -not ($saved.variables[2].PSObject.Properties.Name -contains 'value')) 'Marked secret value is omitted from saved JSON'
     $historyPath = Get-CollectionHistoryPath $saved.id
-    Assert-Check (-not (Test-Path -LiteralPath $historyPath)) 'Request history creates no file before explicit opt-in'
-    Assert-Check (-not (Get-HistoryRecording)) 'History recording is disabled before explicit opt-in'
+    Assert-Check (-not (Test-Path -LiteralPath $historyPath)) 'Disabled recording creates no history file'
+    Assert-Check (-not (Get-HistoryRecording)) 'Explicitly disabled recording stays off across new collections'
     Set-HistoryRecording $true
     $history = Open-CollectionHistory $childA
     [MdiSmokeNative]::SelectCollectionTab($childA, 0)
@@ -157,7 +158,7 @@ function Test-Collections([IntPtr]$Main, [string]$HttpBase, [string]$WorkDirecto
     }
     $historyText = [IO.File]::ReadAllText($historyPath)
     $historyRows = ($historyText | ConvertFrom-Json).entries
-    Assert-Check ($historyRows.Count -eq 1 -and $historyRows[0].method -ceq 'POST' -and $historyRows[0].url -ceq '[endpoint omitted]' -and $historyRows[0].status -eq 200 -and @($historyRows[0].PSObject.Properties).Count -eq 6) 'Opt-in history records only six metadata fields and omits secret-bearing endpoints'
+    Assert-Check ($historyRows.Count -eq 1 -and $historyRows[0].method -ceq 'POST' -and $historyRows[0].url -ceq '[endpoint omitted]' -and $historyRows[0].status -eq 200 -and @($historyRows[0].PSObject.Properties).Count -eq 6) 'Enabled history records only six metadata fields and omits secret-bearing endpoints'
     Assert-Check (-not $historyText.Contains('synthetic-gui-secret') -and -not $historyText.Contains('synthetic-query') -and -not $historyText.Contains('Authorization') -and -not $historyText.Contains('synthetic-message')) 'History file contains no credentials, query token, headers or raw body'
     # Change the live draft AFTER Send to prove history owns the original snapshot.
     $originalHeaders = [MdiSmokeNative]::ControlText($headers)

@@ -14,7 +14,7 @@ public:
     void SetHistoryRecording(bool enabled);
 
 private:
-    bool m_historyRecording = false; // Session-wide opt-in; never saved in collections.
+    bool m_historyRecording = true; // Session-wide setting; never saved in collections.
     afx_msg void OnRecordHistory();
     afx_msg void OnUpdateRecordHistory(CCmdUI* command);
     afx_msg void OnImport(UINT command);
