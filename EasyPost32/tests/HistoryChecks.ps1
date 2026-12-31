@@ -14,11 +14,13 @@ function Set-HistoryRecording([bool]$Enabled, [switch]$Toolbar) {
     while ((Get-HistoryRecording) -ne $Enabled -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 25 }
     Assert-Check ((Get-HistoryRecording) -eq $Enabled) "Global history recording is $Enabled in the toolbar"
     $menu = [MdiSmokeNative]::GetMenu($script:main)
+    $foundCollection = $false
     for ($index = 0; $index -lt [MdiSmokeNative]::GetMenuItemCount($menu); ++$index) {
-        if ([MdiSmokeNative]::MenuText($menu, $index).Replace('&', '') -eq 'History') {
+        if ([MdiSmokeNative]::MenuText($menu, $index).Replace('&', '') -eq 'Collection') {
+            $foundCollection = $true
             $historyMenu = [MdiSmokeNative]::GetSubMenu($menu, $index)
             [MdiSmokeNative]::Send($script:main, 0x117, $historyMenu.ToInt64(), $index) | Out-Null
-            Assert-Check ((([MdiSmokeNative]::GetMenuState($historyMenu, 32787, 0) -band 8) -ne 0) -eq $Enabled) 'History menu check matches the global toolbar state'
+            Assert-Check ((([MdiSmokeNative]::GetMenuState($historyMenu, 32787, 0) -band 8) -ne 0) -eq $Enabled) 'Collection menu check matches the global toolbar state'
             $viewState = [MdiSmokeNative]::GetMenuState($historyMenu, 32783, 0)
             if ($viewState -ne [uint32]::MaxValue) {
                 Assert-Check ((($viewState -band 3) -eq 0) -eq $Enabled) 'Collection History menu availability matches recording'
@@ -26,6 +28,7 @@ function Set-HistoryRecording([bool]$Enabled, [switch]$Toolbar) {
             break
         }
     }
+    Assert-Check $foundCollection 'The Collection menu contains the history controls'
 }
 function Get-CollectionHistoryPath([string]$CollectionId) {
     $hash = [Security.Cryptography.SHA256]::Create()

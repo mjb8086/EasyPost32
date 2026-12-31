@@ -5,7 +5,7 @@ Unreleased
 Recent changes
 
 - History recording is now a global session setting, available on the toolbar
-  and in the History menu. It starts enabled on each launch.
+  and in the Collection menu. It starts enabled on each launch.
 - Turning recording off disables History in every collection window and returns
   open History pages to Request. Existing entries remain available when enabled
   again. Pending collection sends are not recorded after disabling, and pending

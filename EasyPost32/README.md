@@ -142,7 +142,7 @@ or JSON formatting occurs. **Marked secret values stay in memory and are omitted
 on save; reopening requires re-entry.** Ordinary variables, headers and bodies
 are saved as plaintext, as disclosed in the editor and Variables dialog.
 
-The **History** tab (also History > Collection History) uses a native report table, with newest results
+The **History** tab (also Collection > Collection History) uses a native report table, with newest results
 at the top and columns for UTC time, method, endpoint, result, elapsed time and
 detail availability. Select a row to inspect its sent URL, request headers/body
 and response headers/body in read-only tabs. **Resend** sends the captured
@@ -161,7 +161,7 @@ and opens it in Request. The duplicate stores literal resolved values, including
 any credentials; saving the collection writes those literal headers/bodies in plaintext.
 Unresolved variables leave the collection unchanged and report the problem.
 
-The toolbar's **Record History** toggle and **History > Record History** control
+The toolbar's **Record History** toggle and **Collection > Record History** control
 recording globally for this session, initially on. When off, every collection's
 History tab is greyed and unavailable; any open History page returns to Request.
 Existing entries are retained and become available when recording is enabled again.
@@ -411,7 +411,7 @@ For manual testing, run `tests\TestGuiHttp.ps1 -SkipBuild -Manual`, then:
 4. Add a marked secret variable, reference it in a header, and Send. Save and
    inspect the JSON: the secret row has no value. Reopen and Send again; it must
    request a session value. Missing `{{names}}` must give actionable errors.
-5. Leave Record History enabled on the toolbar or History menu, then send to fixture URLs
+5. Leave Record History enabled on the toolbar or Collection menu, then send to fixture URLs
    with synthetic query tokens. Check that disk history contains metadata only. A
    marked secret anywhere in a collection suppresses its entire endpoint.
    Clear History and confirm the file's entries array is empty.
@@ -586,7 +586,7 @@ The GUI tests also capture `build/history-debug-history.png` and
 `build/history-release-history.png` for the new dialog. These images contain
 only synthetic loopback data and remain ignored build artifacts.
 
-To review manually, leave Record History enabled on the toolbar or History menu, switch to
+To review manually, leave Record History enabled on the toolbar or Collection menu, switch to
 Request and send a request, then return to History. Click its row and inspect
 the request and response detail tabs. Change collection variables and edit the
 current request. Resend should use the original sent values without changing

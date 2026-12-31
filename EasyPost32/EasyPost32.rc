@@ -65,7 +65,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "E&xit", ID_APP_EXIT
     END
-    POPUP "&History"
+    POPUP "&Collection"
     BEGIN
         MENUITEM "&Record History", ID_RECORD_HISTORY
     END
@@ -115,7 +115,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Collection &Variables...", ID_COLLECTION_VARIABLES
     END
-    POPUP "&History"
+    POPUP "&Collection"
     BEGIN
         MENUITEM "&Record History", ID_RECORD_HISTORY
         MENUITEM "&Collection History", ID_LOCAL_HISTORY

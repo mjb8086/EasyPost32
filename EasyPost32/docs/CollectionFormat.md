@@ -117,9 +117,9 @@ values. Multiline ordinary values can be authored in the JSON file if needed.
 
 ## Local history
 
-Record History on the toolbar or History menu controls a global session-only
+Record History on the toolbar or Collection menu controls a global session-only
 setting, initially on. Each collection retains its own history entries. When
-recording is off, all History tabs and History > Collection History are disabled;
+recording is off, all History tabs and Collection > Collection History are disabled;
 open History pages return to Request. Disabling preserves existing entries,
 discards capture for pending sends, and cancels pending history resends. New
 collections inherit the setting. It records completed sends while their collection

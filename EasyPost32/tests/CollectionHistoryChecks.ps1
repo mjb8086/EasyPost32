@@ -210,6 +210,11 @@ function Test-CollectionHistory([IntPtr]$Main, [string]$HttpBase, [string]$WorkD
     Assert-Check (-not (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'EasyPost32\history.json'))) 'Collection workflow never creates a global history file'
     Invoke-CommandId 0xE102
     Invoke-CommandId 0xE102
+    $emptyMenu = [MdiSmokeNative]::GetMenu($Main)
+    $menuLabels = @(for ($index = 0; $index -lt [MdiSmokeNative]::GetMenuItemCount($emptyMenu); ++$index) {
+        [MdiSmokeNative]::MenuText($emptyMenu, $index).Replace('&', '')
+    })
+    Assert-Check ($menuLabels -contains 'Collection' -and $menuLabels -notcontains 'History') 'The main menu is named Collection with no documents open'
     Invoke-CommandId 0xE100
     Set-HistoryRecording $false
 }
