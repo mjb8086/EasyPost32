@@ -428,6 +428,7 @@ void CCollectionDoc::MoveRequest(const std::string& requestId, const std::string
 BEGIN_MESSAGE_MAP(CCollectionView, CTreeView)
     ON_NOTIFY_REFLECT(TVN_SELCHANGED, &CCollectionView::OnSelectionChanged)
     ON_NOTIFY_REFLECT(TVN_BEGINDRAG, &CCollectionView::OnBeginDrag)
+    ON_WM_LBUTTONDBLCLK()
     ON_WM_MOUSEMOVE()
     ON_WM_LBUTTONUP()
     ON_WM_RBUTTONDOWN()
@@ -536,6 +537,26 @@ BOOL CCollectionView::PreTranslateMessage(MSG* message)
         return TRUE;
     }
     return CTreeView::PreTranslateMessage(message);
+}
+
+void CCollectionView::OnLButtonDblClk(UINT flags, CPoint point)
+{
+    UINT hit = 0;
+    const auto handle = GetTreeCtrl().HitTest(point, &hit);
+    const auto found = m_ids.find(handle);
+    auto* document = static_cast<CCollectionDoc*>(GetDocument());
+    const auto* item = found != m_ids.end() ? easypost::FindItem(document->Collection().items, found->second) : nullptr;
+    if ((hit & TVHT_ONITEM) && item && item->request)
+    {
+        CancelDrag();
+        GetTreeCtrl().SelectItem(handle);
+        GetParentFrame()->SetActiveView(this);
+        SetFocus();
+        // Reuse the name-only dialog; the HTTP method and dirty marker are display text.
+        GetParentFrame()->PostMessage(WM_COMMAND, ID_ITEM_RENAME);
+        return;
+    }
+    CTreeView::OnLButtonDblClk(flags, point);
 }
 
 void CCollectionView::OnBeginDrag(NMHDR* header, LRESULT* result)

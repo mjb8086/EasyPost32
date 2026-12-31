@@ -6,6 +6,7 @@ param(
     [switch]$AboutOnly,
     [switch]$InteropOnly,
     [switch]$TreeDragOnly,
+    [switch]$TreeRenameOnly,
     [string]$Screenshot,
     [string]$HttpBase,
     [string]$TlsBase,
@@ -348,6 +349,14 @@ try {
     Assert-Check ($main -ne [IntPtr]::Zero -and $client -ne [IntPtr]::Zero) 'Native MDI frame launches'
     Assert-Check ([MdiSmokeNative]::Text($main).Contains('EasyPost32')) 'Application title is EasyPost32'
     Assert-Check (@([MdiSmokeNative]::Children($client)).Count -eq 1) 'One collection opens at startup'
+    if ($TreeRenameOnly) {
+        . (Join-Path $PSScriptRoot 'TreeRenameChecks.ps1')
+        Test-TreeRename -Main $main
+        Invoke-CommandId 0xE141
+        Assert-Check ($app.WaitForExit(5000) -and $app.ExitCode -eq 0) 'Application exits normally after tree rename checks'
+        Write-Output "$script:checkCount GUI checks passed"
+        return
+    }
     if ($AboutOnly) {
         . (Join-Path $PSScriptRoot 'AboutChecks.ps1')
         Test-AboutDialog -Main $main -Screenshot $Screenshot

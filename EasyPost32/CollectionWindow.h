@@ -77,6 +77,7 @@ protected:
     BOOL PreTranslateMessage(MSG* message) override;
     afx_msg void OnSelectionChanged(NMHDR* header, LRESULT* result);
     afx_msg void OnBeginDrag(NMHDR* header, LRESULT* result);
+    afx_msg void OnLButtonDblClk(UINT flags, CPoint point);
     afx_msg void OnMouseMove(UINT flags, CPoint point);
     afx_msg void OnLButtonUp(UINT flags, CPoint point);
     afx_msg void OnRButtonDown(UINT flags, CPoint point);

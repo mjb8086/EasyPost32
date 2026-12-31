@@ -121,6 +121,13 @@ cancels its jobs without waiting on the UI thread. Exiting cancels and joins
 remaining workers before libcurl cleanup; OS DNS/TLS calls can briefly delay
 process exit before observing cancellation.
 
+Double-click a request in the tree to rename it in the name-only dialog. The
+HTTP method prefix and unsaved marker are separate display text; change the method
+using the Request view's method selector. Double-clicking folders retains normal
+expand/collapse behavior. Cancel leaves the request unchanged.
+Run `powershell -NoProfile -File tests\SmokeMdi.ps1 -TreeRenameOnly` for focused
+rename, method-preservation, dirty-state and save/reopen checks.
+
 The Request menu can create folders/requests, rename the selected item (F2),
 duplicate subtrees, delete items, and move siblings up/down. Select a folder to
 create children inside it, or select the root to create top-level items. Rename
