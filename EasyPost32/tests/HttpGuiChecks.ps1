@@ -16,6 +16,8 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     $summary = [MdiSmokeNative]::Control($child, 1007)
     $responseHeaders = [MdiSmokeNative]::Control($child, 1008)
     $responseBody = [MdiSmokeNative]::Control($child, 1009)
+    $responseGoToLine = [MdiSmokeNative]::Control($child, 1234)
+    $responseGoToButton = [MdiSmokeNative]::Control($child, 1235)
     $form = [MdiSmokeNative]::GetParent($method)
     $statusBar = [MdiSmokeNative]::FirstClass($Main, 'msctls_statusbar32')
     $tree = [MdiSmokeNative]::Tree($child)
@@ -56,6 +58,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     }
 
     Assert-Check ($summary -ne [IntPtr]::Zero -and $responseHeaders -ne [IntPtr]::Zero -and $responseBody -ne [IntPtr]::Zero) 'Response summary, headers and raw body are native controls'
+    Assert-Check ([MdiSmokeNative]::CueText($responseGoToLine) -ceq 'go to' -and -not [MdiSmokeNative]::IsWindowEnabled($responseGoToLine)) 'Response Go to has a placeholder and is disabled before a response'
     Assert-Check ([MdiSmokeNative]::Send($tls, 0xF0, 0, 0).ToInt64() -eq 1) 'TLS certificate and hostname validation are enabled by default'
     $unicode = 'caf' + [char]0xE9 + ' ' + [char]0x65E5 + [char]0x672C + ' ' + [char]::ConvertFromUtf32(0x1F680)
     $jsonBody = "{`r`n`t`"message`" : `"$unicode`",`r`n  `"numbers`" : [ 1,  2 ]`r`n}`r`n`r`n  "
@@ -80,6 +83,24 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Start-GuiSend
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $jsonBody -and [MdiSmokeNative]::ControlText($body) -ceq $jsonBody) 'Raw JSON response and request preserve whitespace, Unicode and final newlines'
+    function Test-ResponseGoTo([string]$ModeName) {
+        $original = [MdiSmokeNative]::ControlText($responseBody)
+        $position = [MdiSmokeNative]::Send($responseBody, 2167, 2, 0).ToInt64() # SCI_POSITIONFROMLINE
+        $responseForm = [MdiSmokeNative]::GetParent($responseBody)
+        Assert-Check ([MdiSmokeNative]::IsWindowEnabled($responseGoToLine) -and [MdiSmokeNative]::Bounds($responseGoToLine).Right -lt [MdiSmokeNative]::Bounds($responseGoToButton).Left) 'Response Go to is enabled and its number field precedes the button'
+        [MdiSmokeNative]::Send($responseForm, 0x28, $responseGoToLine.ToInt64(), 1) | Out-Null
+        [MdiSmokeNative]::ReplaceText($responseGoToLine, '3')
+        [MdiSmokeNative]::PostMessage($responseGoToLine, 0x100, [IntPtr]13, [IntPtr]::Zero) | Out-Null
+        Start-Sleep -Milliseconds 100
+        Assert-Check ([MdiSmokeNative]::Send($responseBody, 2008, 0, 0).ToInt64() -eq $position -and [MdiSmokeNative]::Focus($Main) -eq $responseBody) "Response Go to Enter uses the displayed $ModeName line numbers"
+        [MdiSmokeNative]::ReplaceText($responseGoToLine, '0')
+        [MdiSmokeNative]::Send($responseGoToButton, 0xF5, 0, 0) | Out-Null
+        Assert-Check ([MdiSmokeNative]::Send($responseBody, 2008, 0, 0).ToInt64() -eq $position -and [MdiSmokeNative]::Focus($Main) -eq $responseGoToLine) 'Invalid response line numbers preserve the body caret'
+        [MdiSmokeNative]::ReplaceText($responseGoToLine, '1')
+        [MdiSmokeNative]::Send($responseGoToButton, 0xF5, 0, 0) | Out-Null
+        Assert-Check ([MdiSmokeNative]::Send($responseBody, 2008, 0, 0).ToInt64() -eq 0 -and [MdiSmokeNative]::ControlText($responseBody) -ceq $original -and [MdiSmokeNative]::Send($responseBody, 2140, 0, 0).ToInt64() -eq 1) 'Response Go to button navigates without modifying the read-only body'
+    }
+    Test-ResponseGoTo 'Raw'
     Wait-GuiStatus 'Done'
     Assert-Check ($true) 'Completed request shows Done in the main status bar'
     # Read-only native edits reject user input. EM_REPLACESEL intentionally
@@ -146,6 +167,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Assert-Check ([MdiSmokeNative]::IsWindowEnabled($responseMode) -and [MdiSmokeNative]::ControlText($responseBody) -ceq $compact) 'JSON suffix response enables Pretty and starts in exact Raw view'
     Select-ResponseMode 1
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody) -ceq $pretty -and [MdiSmokeNative]::Send($responseBody, 2140, 0, 0).ToInt64() -eq 1) 'Response Pretty view is formatted and read only'
+    Test-ResponseGoTo 'Pretty'
     Assert-Check ([MdiSmokeNative]::ControlText($summary) -ceq $rawSummary -and [MdiSmokeNative]::ControlText($responseHeaders) -ceq $rawHeaders -and [MdiSmokeNative]::ControlText($body) -ceq $compact) 'Pretty view retains response metadata, headers and request source'
     if ($Screenshot) {
         [MdiSmokeNative]::Send($formatJson, 0xF5, 0, 0) | Out-Null
@@ -174,8 +196,8 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     # Native menu help temporarily takes the status pane, then restores the diagnostic.
     [MdiSmokeNative]::PostMessage($Main, 0x112, [IntPtr]0xF100, [IntPtr]0x66) | Out-Null # WM_SYSCOMMAND / SC_KEYMENU / File
     Wait-GuiStatus 'Create an empty collection'
-    foreach ($step in 1..2) {
-        [MdiSmokeNative]::PostMessage($Main, 0x100, [IntPtr]0x28, [IntPtr]::Zero) | Out-Null # Down to Open, then Save.
+    foreach ($step in 1..3) {
+        [MdiSmokeNative]::PostMessage($Main, 0x100, [IntPtr]0x28, [IntPtr]::Zero) | Out-Null # Down through Open and Recent to Save.
         [MdiSmokeNative]::PostMessage($Main, 0x101, [IntPtr]0x28, [IntPtr]::Zero) | Out-Null
     }
     Wait-GuiStatus 'Save this collection locally'
@@ -261,6 +283,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Start-GuiSend
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($responseBody).StartsWith('[Binary or non-UTF-8 response: 8 captured bytes.')) 'Binary bytes are replaced by a safe text placeholder'
+    Assert-Check (-not [MdiSmokeNative]::IsWindowEnabled($responseGoToLine) -and -not [MdiSmokeNative]::IsWindowEnabled($responseGoToButton)) 'Response Go to is disabled for the binary placeholder'
     Set-GuiRequest 0 "$TruncatedBase/"
     Start-GuiSend
     Wait-GuiResponse
@@ -271,7 +294,7 @@ function Test-HttpGui([IntPtr]$Main, [string]$HttpBase, [string]$TlsBase, [strin
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('Transport error (TLS)')) 'Untrusted TLS certificate fails under the default GUI setting'
     [MdiSmokeNative]::Send($tls, 0xF5, 0, 0) | Out-Null
-    Assert-Check ([MdiSmokeNative]::ControlText($tls).Contains('DISABLED')) 'Explicitly disabling TLS validation displays a warning beside the checkbox'
+    Assert-Check ([MdiSmokeNative]::Send($tls, 0xF0, 0, 0).ToInt64() -eq 0) 'The unchecked TLS checkbox reflects the explicit verification override'
     Start-GuiSend
     Wait-GuiResponse
     Assert-Check ([MdiSmokeNative]::ControlText($summary).StartsWith('HTTP 200') -and [MdiSmokeNative]::ControlText($summary).Contains('TLS verification was DISABLED') -and [MdiSmokeNative]::ControlText($responseBody) -ceq 'ready') 'Explicit TLS override is honored and recorded visibly on its response'

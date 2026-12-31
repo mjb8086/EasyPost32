@@ -5,7 +5,6 @@
 #include "ResponseView.h"
 #include "Core/BodyText.h"
 #include <algorithm>
-#include <charconv>
 
 namespace
 {
@@ -282,11 +281,8 @@ void CRequestEditor::OnGoToLine()
     CString text;
     m_goToLine.GetWindowText(text);
     text.Trim();
-    const auto input = ToUtf8(text);
-    size_t line = 0;
-    const auto parsed = std::from_chars(input.data(), input.data() + input.size(), line);
     const auto count = static_cast<size_t>(m_body.SendMessage(SCI_GETLINECOUNT));
-    if (parsed.ec != std::errc{} || parsed.ptr != input.data() + input.size() || line < 1 || line > count)
+    if (!m_body.GoToLine(ToUtf8(text)))
     {
         CString notice;
         notice.Format(L"Enter a line number from 1 to %zu.", count);
@@ -296,8 +292,6 @@ void CRequestEditor::OnGoToLine()
         return;
     }
     m_body.SetFocus();
-    m_body.SendMessage(SCI_GOTOLINE, line - 1);
-    m_body.SendMessage(SCI_SCROLLCARET);
     ShowFormatNotice(L"");
 }
 

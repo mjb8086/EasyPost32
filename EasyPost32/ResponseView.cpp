@@ -33,6 +33,7 @@ CResponseView::CResponseView() : CFormView(IDD_RESPONSE_VIEW) {}
 BEGIN_MESSAGE_MAP(CResponseView, CFormView)
     ON_WM_SIZE()
     ON_CBN_SELCHANGE(IDC_RESPONSE_MODE, &CResponseView::OnModeChanged)
+    ON_BN_CLICKED(IDC_RESPONSE_GOTO, &CResponseView::OnGoToLine)
 END_MESSAGE_MAP()
 
 void CResponseView::DoDataExchange(CDataExchange* exchange)
@@ -41,6 +42,7 @@ void CResponseView::DoDataExchange(CDataExchange* exchange)
     DDX_Control(exchange, IDC_RESPONSE_HEADERS, m_headers);
     DDX_Control(exchange, IDC_RESPONSE_BODY, m_body);
     DDX_Control(exchange, IDC_RESPONSE_MODE, m_mode);
+    DDX_Control(exchange, IDC_RESPONSE_GOTO_LINE, m_goToLine);
 }
 
 void CResponseView::OnInitialUpdate()
@@ -49,6 +51,8 @@ void CResponseView::OnInitialUpdate()
     m_sourceFont.CreatePointFont(100, L"Consolas");
     m_headers.SetFont(&m_sourceFont);
     m_body.Initialize(true);
+    m_goToLine.SetLimitText(20);
+    m_goToLine.SetCueBanner(L"go to", TRUE);
     m_mode.AddString(L"Raw");
     m_mode.AddString(L"Pretty");
     m_mode.SetCurSel(0);
@@ -74,11 +78,13 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
     m_bodyType = easypost::BodyType::Plain;
     m_prettyReady = false;
     m_prettyBody.clear();
+    m_hasTextResponse = false;
     if (!run.preparationError.empty()) summary = "Request not sent: " + run.preparationError;
     else if (run.Pending()) summary = run.cancelling ? "Cancelling request..." : "Sending request...";
     else if (run.job || run.recorded)
     {
         const auto& response = run.recorded ? run.recorded->response : run.job->Response();
+        m_hasTextResponse = response.bodyIsText;
         const std::string httpStatus = response.status ?
             "HTTP " + std::to_string(response.status) + " " + response.statusText : "No HTTP response";
         summary = response.error ?
@@ -108,6 +114,8 @@ void CResponseView::OnUpdate(CView*, LPARAM, CObject*)
     m_headers.SetWindowText(FromUtf8(headers));
     m_rawBody = std::move(body);
     m_mode.EnableWindow(m_bodyType == easypost::BodyType::Json);
+    m_goToLine.EnableWindow(m_hasTextResponse);
+    GetDlgItem(IDC_RESPONSE_GOTO)->EnableWindow(m_hasTextResponse);
     DisplayBody();
 }
 
@@ -137,6 +145,26 @@ void CResponseView::OnModeChanged()
     DisplayBody(true);
 }
 
+void CResponseView::OnGoToLine()
+{
+    if (!m_hasTextResponse) return;
+    CString text;
+    m_goToLine.GetWindowText(text);
+    text.Trim();
+    auto* document = static_cast<CCollectionDoc*>(GetDocument());
+    if (!m_body.GoToLine(ToUtf8(text)))
+    {
+        CString notice;
+        notice.Format(L"Enter a line number from 1 to %zu.", static_cast<size_t>(m_body.SendMessage(SCI_GETLINECOUNT)));
+        document->SetStatusNotice(ToUtf8(notice));
+        m_goToLine.SetFocus();
+        m_goToLine.SetSel(0, -1);
+        return;
+    }
+    m_body.SetFocus();
+    document->SetStatusNotice({});
+}
+
 void CResponseView::OnSize(UINT type, int width, int height)
 {
     CFormView::OnSize(type, width, height);
@@ -160,12 +188,20 @@ void CResponseView::LayoutResponse()
     const int margin = scale(10), gap = scale(8), label = scale(20), top = scale(112);
     const int headerWidth = (width - 2 * margin - gap) / 3;
     const int bodyX = margin + headerWidth + gap;
+    const int modeWidth = scale(84), lineWidth = scale(64), goWidth = scale(62), row = scale(28);
+    const int modeX = width - margin - modeWidth;
+    const int goX = modeX - gap - goWidth, lineX = goX - gap - lineWidth;
+    const bool wrapTools = lineX - gap - bodyX < scale(170);
+    const int toolsY = wrapTools ? top : top - scale(30);
+    const int editorY = wrapTools ? top + row + scale(4) : top;
     place(IDC_RESPONSE_SUMMARY, margin, margin, width - 2 * margin, scale(66));
-    place(IDC_RESPONSE_HEADERS_LABEL, margin, top - label, headerWidth, label);
-    place(IDC_RESPONSE_BODY_LABEL, bodyX, top - scale(26), width - margin - bodyX - scale(90), label);
-    place(IDC_RESPONSE_MODE, width - margin - scale(84), top - scale(30), scale(84), scale(100));
-    place(IDC_RESPONSE_HEADERS, margin, top, headerWidth, height - top - margin);
-    place(IDC_RESPONSE_BODY, bodyX, top, width - margin - bodyX, height - top - margin);
+    place(IDC_RESPONSE_HEADERS_LABEL, margin, editorY - label, headerWidth, label);
+    place(IDC_RESPONSE_BODY_LABEL, bodyX, top - scale(26), (wrapTools ? width - margin : lineX - gap) - bodyX, label);
+    place(IDC_RESPONSE_GOTO_LINE, lineX, toolsY, lineWidth, row);
+    place(IDC_RESPONSE_GOTO, goX, toolsY, goWidth, row);
+    place(IDC_RESPONSE_MODE, modeX, toolsY, modeWidth, scale(100));
+    place(IDC_RESPONSE_HEADERS, margin, editorY, headerWidth, height - editorY - margin);
+    place(IDC_RESPONSE_BODY, bodyX, editorY, width - margin - bodyX, height - editorY - margin);
     m_layoutActive = false;
 }
 
@@ -180,6 +216,8 @@ BOOL CResponseView::PreTranslateMessage(MSG* message)
     if (message->message == WM_KEYDOWN)
     {
         auto* document = static_cast<CCollectionDoc*>(GetDocument());
+        if (message->wParam == VK_RETURN && message->hwnd == m_goToLine.m_hWnd && GetKeyState(VK_CONTROL) >= 0)
+        { OnGoToLine(); return TRUE; }
         if (message->wParam == VK_RETURN && GetKeyState(VK_CONTROL) < 0) { document->Send(); return TRUE; }
         if (message->wParam == VK_ESCAPE && document->CurrentRun().Pending()) { document->Cancel(); return TRUE; }
     }

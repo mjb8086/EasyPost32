@@ -13,6 +13,7 @@ public:
     void SetText(const std::string& text);
     void ReplaceText(const std::string& text);
     void SetBodyType(easypost::BodyType type);
+    bool GoToLine(const std::string& number);
     bool FindNext(const std::string& text, int flags);
     bool ReplaceCurrent(const std::string& text, const std::string& replacement, int flags);
     size_t ReplaceAll(const std::string& text, const std::string& replacement, int flags);

@@ -3,6 +3,7 @@
 #include <scintilla/ILexer.h>
 #include <lexilla/SciLexer.h>
 #include <algorithm>
+#include <charconv>
 #include <filesystem>
 #include <vector>
 
@@ -113,6 +114,17 @@ std::string CBodyEditor::Text() const
     SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(text.data()));
     text.resize(length);
     return text;
+}
+
+bool CBodyEditor::GoToLine(const std::string& number)
+{
+    size_t line = 0;
+    const auto parsed = std::from_chars(number.data(), number.data() + number.size(), line);
+    if (parsed.ec != std::errc{} || parsed.ptr != number.data() + number.size() ||
+        line < 1 || line > static_cast<size_t>(SendMessage(SCI_GETLINECOUNT))) return false;
+    SendMessage(SCI_GOTOLINE, line - 1);
+    SendMessage(SCI_SCROLLCARET);
+    return true;
 }
 void CBodyEditor::SetText(const std::string& text)
 {
